@@ -158,7 +158,7 @@ bool Autosave::isAutosave(const QString &file)
  */
 void Autosave::startTimer()
 {
-    if(!mTimer->isActive())
+    if(!mTimer->isActive() && petSaveInterval > 0)
     {
         mTimer->start(petSaveInterval);
     }
