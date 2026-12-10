@@ -789,6 +789,8 @@ MigrationBackup/
 /build*
 *_test.trc
 *_test.txt
+*_saved.pet
+defaultPetTest.pet
 
 ### SourceTrail ###
 *.srctrlbm
@@ -799,3 +801,4 @@ MigrationBackup/
 .idea
 
 docs/build
+docs/doctree

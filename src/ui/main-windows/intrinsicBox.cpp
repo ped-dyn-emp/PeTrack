@@ -28,6 +28,8 @@
 #include "ui_intrinsicBox.h"
 
 #include <QDomElement>
+#include <QSignalBlocker>
+#include <array>
 #include <utility>
 
 IntrinsicBox::IntrinsicBox(
@@ -57,6 +59,7 @@ IntrinsicBox::IntrinsicBox(
     mUi->setupUi(this);
     connect(mUi->extModelCheckBox, &QCheckBox::checkStateChanged, this, &IntrinsicBox::onExtModelCheckBoxStateChanged);
     connect(mUi->extModelCheckBox, &QCheckBox::clicked, this, &IntrinsicBox::onExtModelCheckBoxClicked);
+    connect(mUi->lensModel, &QComboBox::currentIndexChanged, this, &IntrinsicBox::onLensModelChanged);
     connect(mUi->quadAspectRatio, &QCheckBox::checkStateChanged, this, &IntrinsicBox::onQuadAspectRatioStateChanged);
     connect(mUi->fixCenter, &QCheckBox::checkStateChanged, this, &IntrinsicBox::onFixCenterStateChanged);
     connect(mUi->tangDist, &QCheckBox::checkStateChanged, this, &IntrinsicBox::onTangDistStateChanged);
@@ -79,6 +82,26 @@ IntrinsicBox::IntrinsicBox(
     connect(mUi->k4, QOverload<double>::of(&PDoubleSpinBox::valueChanged), this, &IntrinsicBox::onK4ValueChanged);
     connect(mUi->k5, QOverload<double>::of(&PDoubleSpinBox::valueChanged), this, &IntrinsicBox::onK5ValueChanged);
     connect(mUi->k6, QOverload<double>::of(&PDoubleSpinBox::valueChanged), this, &IntrinsicBox::onK6ValueChanged);
+    auto connectFisheyeCoeff = [this](PDoubleSpinBox *spinBox, void (IntrinsicCameraParams::*setter)(float))
+    {
+        connect(
+            spinBox,
+            QOverload<double>::of(&PDoubleSpinBox::valueChanged),
+            this,
+            [this, setter](double d)
+            {
+                IntrinsicCameraParams params = getIntrinsicCameraParams();
+                (params.*setter)(static_cast<float>(d));
+                params.invalidateQuality();
+                mUi->intrError->setText(QString("invalid"));
+
+                setCurrentIntrinsicCameraParameters(params);
+            });
+    };
+    connectFisheyeCoeff(mUi->fisheyeK1, &IntrinsicCameraParams::setFisheyeK1);
+    connectFisheyeCoeff(mUi->fisheyeK2, &IntrinsicCameraParams::setFisheyeK2);
+    connectFisheyeCoeff(mUi->fisheyeK3, &IntrinsicCameraParams::setFisheyeK3);
+    connectFisheyeCoeff(mUi->fisheyeK4, &IntrinsicCameraParams::setFisheyeK4);
     connect(
         mUi->squareSize,
         QOverload<double>::of(&PDoubleSpinBox::valueChanged),
@@ -88,14 +111,54 @@ IntrinsicBox::IntrinsicBox(
         mUi->boardSizeX, QOverload<int>::of(&QSpinBox::valueChanged), this, &IntrinsicBox::onBoardSizeXValueChanged);
     connect(
         mUi->boardSizeY, QOverload<int>::of(&QSpinBox::valueChanged), this, &IntrinsicBox::onBoardSizeYValueChanged);
+    connect(mUi->calibPattern, &QComboBox::currentIndexChanged, this, &IntrinsicBox::onCalibPatternChanged);
+    // both pattern settings share one grid cell; the hidden one keeps its size, so the cell always fits the
+    // larger one and switching the pattern does not change the layout
+    for(QWidget *properties : {mUi->chessboardProperties, mUi->charucoProperties})
+    {
+        QSizePolicy policy = properties->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        properties->setSizePolicy(policy);
+    }
+    // align the "y:" column of the chessboard settings with the wider label column of the ChArUco settings,
+    // so that switching between the patterns does not move the widgets around
+    mUi->ChessboardPropertiesLayout->setColumnMinimumWidth(2, mUi->charucoMarkerSizeLabel->sizeHint().width());
+    onCalibPatternChanged(mUi->calibPattern->currentIndex()); // show only the settings of the initial pattern
+    connect(
+        mUi->charucoBoardSizeX,
+        QOverload<int>::of(&QSpinBox::valueChanged),
+        this,
+        &IntrinsicBox::onCharucoBoardChanged);
+    connect(
+        mUi->charucoBoardSizeY,
+        QOverload<int>::of(&QSpinBox::valueChanged),
+        this,
+        &IntrinsicBox::onCharucoBoardChanged);
+    connect(
+        mUi->charucoSquareSize,
+        QOverload<double>::of(&PDoubleSpinBox::valueChanged),
+        this,
+        &IntrinsicBox::onCharucoBoardChanged);
+    connect(
+        mUi->charucoMarkerSize,
+        QOverload<double>::of(&PDoubleSpinBox::valueChanged),
+        this,
+        &IntrinsicBox::onCharucoBoardChanged);
+    connect(mUi->charucoDictionary, &QComboBox::currentIndexChanged, this, &IntrinsicBox::onCharucoBoardChanged);
     connect(mUi->calibFiles, &QPushButton::clicked, this, &IntrinsicBox::onCalibFilesClicked);
     connect(mUi->calibVideo, &QPushButton::clicked, this, &IntrinsicBox::onCalibVideoClicked);
     connect(mUi->intrCalc, &QPushButton::clicked, this, &IntrinsicBox::runAutoCalib);
+    connect(
+        mUi->visualizeCorners,
+        &QCheckBox::toggled,
+        this,
+        [this](bool checked) { emit visualizeCornersChanged(checked); });
     // apply intrinsic
     mUi->intrActive->setCheckState(mCalibFilter.getEnabled() ? Qt::Checked : Qt::Unchecked);
 
     mModelsParams.oldModelParams = IntrinsicCameraParams{};
     mModelsParams.extModelParams = IntrinsicCameraParams{};
+    updateLensModelUi();
     applyCurrentModelParamsToUi();
     setCalibSettings();
     // FocusPolicy: TabFocus and first ui-element as proxy are needed for tab order
@@ -119,7 +182,11 @@ void IntrinsicBox::setIntrinsicCameraParams(const IntrinsicModelsParameters para
 
 void IntrinsicBox::setCurrentIntrinsicCameraParameters(const IntrinsicCameraParams params)
 {
-    if(mUi->extModelCheckBox->isChecked())
+    if(isFisheyeSelected())
+    {
+        mModelsParams.fisheyeModelParams = params;
+    }
+    else if(mUi->extModelCheckBox->isChecked())
     {
         mModelsParams.extModelParams = params;
     }
@@ -142,6 +209,8 @@ void IntrinsicBox::imageSizeChanged(int width, int height, int borderDiff)
         mModelsParams.oldModelParams.setCy(mCyFixed);
         mModelsParams.extModelParams.setCx(mCxFixed);
         mModelsParams.extModelParams.setCy(mCyFixed);
+        mModelsParams.fisheyeModelParams.setCx(mCxFixed);
+        mModelsParams.fisheyeModelParams.setCy(mCyFixed);
         setValueBlocked(mUi->cx, mCxFixed);
         setValueBlocked(mUi->cy, mCyFixed);
     }
@@ -153,6 +222,8 @@ void IntrinsicBox::imageSizeChanged(int width, int height, int borderDiff)
             mModelsParams.oldModelParams.setCy(mModelsParams.oldModelParams.getCy() + borderDiff);
             mModelsParams.extModelParams.setCx(mModelsParams.extModelParams.getCx() + borderDiff);
             mModelsParams.extModelParams.setCy(mModelsParams.extModelParams.getCy() + borderDiff);
+            mModelsParams.fisheyeModelParams.setCx(mModelsParams.fisheyeModelParams.getCx() + borderDiff);
+            mModelsParams.fisheyeModelParams.setCy(mModelsParams.fisheyeModelParams.getCy() + borderDiff);
             setValueBlocked(mUi->cx, params.getCx() + borderDiff);
             setValueBlocked(mUi->cy, params.getCy() + borderDiff);
         }
@@ -167,14 +238,43 @@ void IntrinsicBox::imageSizeChanged(int width, int height, int borderDiff)
     emit paramsChanged(getIntrinsicCameraParams());
 }
 
+namespace
+{
+/// names of the attributes of IntrinsicCameraParams::stdDevs in the project file
+const std::array<QString, 4> stdDevNames{"StdDevFX", "StdDevFY", "StdDevCX", "StdDevCY"};
+
+/// writes the quality measures of the last calibration
+void setXmlQuality(QDomElement &elem, const IntrinsicCameraParams &params)
+{
+    elem.setAttribute("ReprError", params.getReprojectionError());
+    elem.setAttribute("CrossValError", params.crossValidationError);
+    for(size_t i = 0; i < stdDevNames.size(); ++i)
+    {
+        elem.setAttribute(stdDevNames[i], params.stdDevs[static_cast<int>(i)]);
+    }
+}
+
+/// reads the quality measures of the last calibration (NaN if missing, e.g. in older projects)
+void getXmlQuality(const QDomElement &elem, IntrinsicCameraParams &params)
+{
+    constexpr double nan        = std::numeric_limits<double>::quiet_NaN();
+    params.reprojectionError    = readDouble(elem, "ReprError", nan);
+    params.crossValidationError = readDouble(elem, "CrossValError", nan);
+    for(size_t i = 0; i < stdDevNames.size(); ++i)
+    {
+        params.stdDevs[static_cast<int>(i)] = readDouble(elem, stdDevNames[i], nan);
+    }
+}
+} // namespace
+
 IntrinsicCameraParams IntrinsicBox::getXmlParams(const QDomElement &elem)
 {
     IntrinsicCameraParams params;
 
-    params.setFx(readDouble(elem, "FX", 881));
-    params.setFy(readDouble(elem, "FY", 881));
-    params.setCx(readDouble(elem, "CX", 551.5));
-    params.setCy(readDouble(elem, "CY", 383.5));
+    params.setFx(readDouble(elem, "FX", params.getFx()));
+    params.setFy(readDouble(elem, "FY", params.getFy()));
+    params.setCx(readDouble(elem, "CX", params.getCx()));
+    params.setCy(readDouble(elem, "CY", params.getCy()));
     params.setR2(readDouble(elem, "R2", 0));
     params.setR4(readDouble(elem, "R4", 0));
     params.setR6(readDouble(elem, "R6", 0));
@@ -189,7 +289,24 @@ IntrinsicCameraParams IntrinsicBox::getXmlParams(const QDomElement &elem)
     params.setS4(readDouble(elem, "S4", 0));
     params.setTaux(readDouble(elem, "TAUX", 0));
     params.setTauy(readDouble(elem, "TAUY", 0));
-    params.reprojectionError = readDouble(elem, "ReprError", std::numeric_limits<double>::quiet_NaN());
+    getXmlQuality(elem, params);
+
+    return params;
+}
+
+IntrinsicCameraParams IntrinsicBox::getXmlFisheyeParams(const QDomElement &elem)
+{
+    // a missing element (project older than the fisheye support) gives the default parameters
+    IntrinsicCameraParams params = defaultFisheyeParams();
+    params.setFx(readDouble(elem, "FX", params.getFx()));
+    params.setFy(readDouble(elem, "FY", params.getFy()));
+    params.setCx(readDouble(elem, "CX", params.getCx()));
+    params.setCy(readDouble(elem, "CY", params.getCy()));
+    params.setFisheyeK1(readDouble(elem, "K1", 0));
+    params.setFisheyeK2(readDouble(elem, "K2", 0));
+    params.setFisheyeK3(readDouble(elem, "K3", 0));
+    params.setFisheyeK4(readDouble(elem, "K4", 0));
+    getXmlQuality(elem, params);
 
     return params;
 }
@@ -232,6 +349,13 @@ bool IntrinsicBox::getXml(QDomElement &subSubElem)
         loadIntValue(subSubElem, "BOARD_SIZE_X", mUi->boardSizeX, 6);
         loadIntValue(subSubElem, "BOARD_SIZE_Y", mUi->boardSizeY, 8);
         loadDoubleValue(subSubElem, "SQUARE_SIZE", mUi->squareSize, 4.6);
+        // projects without TYPE are older than the ChArUco support and use the chessboard
+        loadActiveIndex(subSubElem, "TYPE", mUi->calibPattern, 0);
+        loadIntValue(subSubElem, "CHARUCO_BOARD_SIZE_X", mUi->charucoBoardSizeX, 14);
+        loadIntValue(subSubElem, "CHARUCO_BOARD_SIZE_Y", mUi->charucoBoardSizeY, 9);
+        loadDoubleValue(subSubElem, "CHARUCO_SQUARE_SIZE", mUi->charucoSquareSize, 4.0);
+        loadDoubleValue(subSubElem, "CHARUCO_MARKER_SIZE", mUi->charucoMarkerSize, 3.0);
+        loadActiveIndex(subSubElem, "CHARUCO_DICTIONARY", mUi->charucoDictionary, cv::aruco::DICT_5X5_100);
     }
     else if(subSubElem.tagName() == "INTRINSIC_PARAMETERS")
     {
@@ -273,10 +397,19 @@ bool IntrinsicBox::getXml(QDomElement &subSubElem)
             mModelsParams.extModelParams = getXmlParams(subSubElem.firstChildElement("EXT_MODEL"));
             mModelsParams.oldModelParams = getXmlParams(subSubElem.firstChildElement("OLD_MODEL"));
         }
+        mModelsParams.fisheyeModelParams = getXmlFisheyeParams(subSubElem.firstChildElement("FISHEYE_MODEL"));
         checkModelParams(mModelsParams.oldModelParams);
         checkModelParams(mModelsParams.extModelParams);
+        checkModelParams(mModelsParams.fisheyeModelParams);
 
         loadBoolValue(subSubElem, "EXT_MODEL_ENABLED", mUi->extModelCheckBox, false);
+        {
+            // loading a project is no user change, so no question about the extrinsic calibration
+            QSignalBlocker blocker(mUi->lensModel);
+            // projects without LENS_MODEL are older than the fisheye support and use the standard model
+            loadActiveIndex(subSubElem, "LENS_MODEL", mUi->lensModel, static_cast<int>(LensModel::BrownConrady));
+        }
+        updateLensModelUi();
 
         loadCalibFiles(subSubElem);
 
@@ -344,6 +477,13 @@ void IntrinsicBox::setXml(QDomElement &subElem) const
     subSubElem.setAttribute("BOARD_SIZE_X", mAutoCalib.getBoardSizeX()); // 6
     subSubElem.setAttribute("BOARD_SIZE_Y", mAutoCalib.getBoardSizeY()); // 8 oder 9
     subSubElem.setAttribute("SQUARE_SIZE", mAutoCalib.getSquareSize());  // in cm
+    subSubElem.setAttribute("TYPE", mAutoCalib.getUseCharuco() ? 1 : 0); // 0: chessboard, 1: ChArUco
+    const auto &charucoBoard = mAutoCalib.getCharucoBoard();
+    subSubElem.setAttribute("CHARUCO_BOARD_SIZE_X", charucoBoard.boardSize.width);
+    subSubElem.setAttribute("CHARUCO_BOARD_SIZE_Y", charucoBoard.boardSize.height);
+    subSubElem.setAttribute("CHARUCO_SQUARE_SIZE", charucoBoard.squareSize); // in cm
+    subSubElem.setAttribute("CHARUCO_MARKER_SIZE", charucoBoard.markerSize); // in cm
+    subSubElem.setAttribute("CHARUCO_DICTIONARY", static_cast<int>(charucoBoard.dictionary));
     subElem.appendChild(subSubElem);
 
     subSubElem = (subElem.ownerDocument()).createElement("INTRINSIC_PARAMETERS");
@@ -368,7 +508,7 @@ void IntrinsicBox::setXml(QDomElement &subElem) const
     subSubSubElem.setAttribute("S4", mModelsParams.oldModelParams.getS4());
     subSubSubElem.setAttribute("TAUX", mModelsParams.oldModelParams.getTaux());
     subSubSubElem.setAttribute("TAUY", mModelsParams.oldModelParams.getTauy());
-    subSubSubElem.setAttribute("ReprError", mModelsParams.oldModelParams.getReprojectionError());
+    setXmlQuality(subSubSubElem, mModelsParams.oldModelParams);
 
     subSubElem.appendChild(subSubSubElem);
 
@@ -391,9 +531,23 @@ void IntrinsicBox::setXml(QDomElement &subElem) const
     subSubSubElem.setAttribute("S4", mModelsParams.extModelParams.getS4());
     subSubSubElem.setAttribute("TAUX", mModelsParams.extModelParams.getTaux());
     subSubSubElem.setAttribute("TAUY", mModelsParams.extModelParams.getTauy());
-    subSubSubElem.setAttribute("ReprError", mModelsParams.extModelParams.getReprojectionError());
+    setXmlQuality(subSubSubElem, mModelsParams.extModelParams);
 
     subSubElem.appendChild(subSubSubElem);
+
+    subSubSubElem = (subSubElem.ownerDocument()).createElement("FISHEYE_MODEL");
+    subSubSubElem.setAttribute("FX", mModelsParams.fisheyeModelParams.getFx());
+    subSubSubElem.setAttribute("FY", mModelsParams.fisheyeModelParams.getFy());
+    subSubSubElem.setAttribute("CX", mModelsParams.fisheyeModelParams.getCx());
+    subSubSubElem.setAttribute("CY", mModelsParams.fisheyeModelParams.getCy());
+    subSubSubElem.setAttribute("K1", mModelsParams.fisheyeModelParams.getFisheyeK1());
+    subSubSubElem.setAttribute("K2", mModelsParams.fisheyeModelParams.getFisheyeK2());
+    subSubSubElem.setAttribute("K3", mModelsParams.fisheyeModelParams.getFisheyeK3());
+    subSubSubElem.setAttribute("K4", mModelsParams.fisheyeModelParams.getFisheyeK4());
+    setXmlQuality(subSubSubElem, mModelsParams.fisheyeModelParams);
+
+    subSubElem.appendChild(subSubSubElem);
+    subSubElem.setAttribute("LENS_MODEL", mUi->lensModel->currentIndex()); // 0: standard, 1: fisheye
     subSubElem.setAttribute("QUAD_ASPECT_RATIO", mCalibSettings.quadAspectRatio);
     subSubElem.setAttribute("FIX_CENTER", mCalibSettings.fixCenter);
     subSubElem.setAttribute("TANG_DIST", mCalibSettings.tangDist);
@@ -442,7 +596,7 @@ void IntrinsicBox::onFxValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setFx(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -452,7 +606,7 @@ void IntrinsicBox::onFyValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setFy(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -462,7 +616,7 @@ void IntrinsicBox::onCxValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setCx(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -472,7 +626,7 @@ void IntrinsicBox::onCyValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setCy(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -482,7 +636,7 @@ void IntrinsicBox::onR2ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setR2(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -492,7 +646,7 @@ void IntrinsicBox::onR4ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setR4(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -502,7 +656,7 @@ void IntrinsicBox::onR6ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setR6(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -511,7 +665,7 @@ void IntrinsicBox::onS1ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setS1(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -520,7 +674,7 @@ void IntrinsicBox::onS2ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setS2(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -529,7 +683,7 @@ void IntrinsicBox::onS3ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setS3(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -538,7 +692,7 @@ void IntrinsicBox::onS4ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setS4(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -547,7 +701,7 @@ void IntrinsicBox::onTauxValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setTaux(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -556,7 +710,7 @@ void IntrinsicBox::onTauyValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setTauy(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -565,7 +719,7 @@ void IntrinsicBox::onTxValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setTx(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -575,7 +729,7 @@ void IntrinsicBox::onTyValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setTy(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -584,7 +738,7 @@ void IntrinsicBox::onK4ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setK4(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -593,7 +747,7 @@ void IntrinsicBox::onK5ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setK5(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -602,7 +756,7 @@ void IntrinsicBox::onK6ValueChanged(double d)
 {
     IntrinsicCameraParams params = getIntrinsicCameraParams();
     params.setK6(d);
-    params.reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    params.invalidateQuality();
     mUi->intrError->setText(QString("invalid"));
 
     setCurrentIntrinsicCameraParameters(params);
@@ -623,6 +777,26 @@ void IntrinsicBox::onSquareSizeValueChanged(double s)
     mAutoCalib.setSquareSize(static_cast<float>(s));
 }
 
+void IntrinsicBox::onCalibPatternChanged(int index)
+{
+    // 0: chessboard, 1: ChArUco
+    const bool useCharuco = index == 1;
+    mUi->chessboardProperties->setHidden(useCharuco);
+    mUi->charucoProperties->setHidden(!useCharuco);
+    mAutoCalib.setUseCharuco(useCharuco);
+}
+
+void IntrinsicBox::onCharucoBoardChanged()
+{
+    calib::CharucoBoardSettings board;
+    board.boardSize  = cv::Size(mUi->charucoBoardSizeX->value(), mUi->charucoBoardSizeY->value());
+    board.squareSize = static_cast<float>(mUi->charucoSquareSize->value());
+    board.markerSize = static_cast<float>(mUi->charucoMarkerSize->value());
+    // the items of the combobox are in the order of cv::aruco::PredefinedDictionaryType
+    board.dictionary = static_cast<cv::aruco::PredefinedDictionaryType>(mUi->charucoDictionary->currentIndex());
+    mAutoCalib.setCharucoBoard(board);
+}
+
 void IntrinsicBox::setCalibSettings()
 {
     mCalibSettings.quadAspectRatio = mUi->quadAspectRatio->isChecked();
@@ -640,6 +814,7 @@ void IntrinsicBox::runAutoCalib()
         IntrinsicModelsParameters validParams = std::move(*params);
         mModelsParams.oldModelParams          = validParams.oldModelParams;
         mModelsParams.extModelParams          = validParams.extModelParams;
+        mModelsParams.fisheyeModelParams      = validParams.fisheyeModelParams;
         applyCurrentModelParamsToUi();
     }
 }
@@ -676,32 +851,90 @@ void IntrinsicBox::onExtModelCheckBoxStateChanged()
     applyCurrentModelParamsToUi();
 }
 
+/**
+ * @brief Asks the user how to handle the extrinsic calibration after the intrinsic model was changed
+ *
+ * @return false if the user wants to keep the previous intrinsic model
+ */
+bool IntrinsicBox::confirmModelChange()
+{
+    const ExtrinsicParameters standardExtParams{};
+    if(standardExtParams == mExtrBox.getExtrinsicParameters())
+    {
+        return true;
+    }
+    int ret = PCustom(
+        this,
+        tr("PeTrack"),
+        tr("Using different intrinsic calibration would result in a different extrinsic calibration"),
+        {"Delete extrinsic calibration", "Keep intrinsic calibration", "Keep invalid extrinsic calibration"},
+        "Delete extrinsic calibration");
+    if(ret == 0)
+    {
+        mExtrBox.setExtrinsicParameters(standardExtParams);
+    }
+    return ret != 1;
+}
+
 void IntrinsicBox::onExtModelCheckBoxClicked()
 {
-    bool checked = mUi->extModelCheckBox->isChecked();
     // clicked only called in user action
-    const ExtrinsicParameters standardExtParams{};
-    if(standardExtParams != mExtrBox.getExtrinsicParameters())
+    if(!confirmModelChange())
     {
-        int ret = PCustom(
-            this,
-            tr("PeTrack"),
-            tr("Using different intrinsic calibration would result in a different extrinsic calibration"),
-            {"Delete extrinsic calibration", "Keep intrinsic calibration", "Keep invalid extrinsic calibration"},
-            "Delete extrinsic calibration");
-        if(ret == 0)
+        mUi->extModelCheckBox->setCheckState(mUi->extModelCheckBox->isChecked() ? Qt::Unchecked : Qt::Checked);
+    }
+}
+
+void IntrinsicBox::onLensModelChanged(int index)
+{
+    // only called on user changes; loading a project blocks the signal
+    if(!confirmModelChange())
+    {
+        // only two models, so the previous one is the other one
+        QSignalBlocker blocker(mUi->lensModel);
+        mUi->lensModel->setCurrentIndex(1 - index);
+        return;
+    }
+    updateLensModelUi();
+    applyCurrentModelParamsToUi();
+}
+
+bool IntrinsicBox::isFisheyeSelected() const
+{
+    return mUi->lensModel->currentIndex() == static_cast<int>(LensModel::Fisheye);
+}
+
+/**
+ * @brief Shows only the parameters and options of the selected lens model
+ */
+void IntrinsicBox::updateLensModelUi()
+{
+    const bool fisheye = isFisheyeSelected();
+    // rows 2-9 of the parameter grid hold the coefficients of the standard model, the rows below the fisheye ones
+    constexpr int firstFisheyeRow = 10;
+    for(int row = 2; row < mUi->parameterLayout->rowCount(); ++row)
+    {
+        for(int col = 0; col < mUi->parameterLayout->columnCount(); ++col)
         {
-            mExtrBox.setExtrinsicParameters(standardExtParams);
-        }
-        else if(ret == 1)
-        {
-            mUi->extModelCheckBox->setCheckState(checked ? Qt::Unchecked : Qt::Checked);
+            if(auto *item = mUi->parameterLayout->itemAtPosition(row, col); item && item->widget())
+            {
+                item->widget()->setHidden((row >= firstFisheyeRow) != fisheye);
+            }
         }
     }
+    // the fisheye model has neither extended parameters, tangential distortion nor a fixed aspect ratio
+    mUi->extModelCheckBox->setEnabled(!fisheye);
+    mUi->tangDist->setEnabled(!fisheye);
+    mUi->quadAspectRatio->setEnabled(!fisheye);
+    onQuadAspectRatioStateChanged(); // fy is only tied to fx if the aspect ratio is fixed
 }
 
 IntrinsicCameraParams IntrinsicBox::getIntrinsicCameraParams() const
 {
+    if(isFisheyeSelected())
+    {
+        return mModelsParams.fisheyeModelParams;
+    }
     if(mUi->extModelCheckBox->isChecked())
     {
         return mModelsParams.extModelParams;
@@ -737,6 +970,11 @@ void IntrinsicBox::applyCurrentModelParamsToUi()
     setValueBlocked(mUi->s4, static_cast<double>(modelParams.getS4()));
     setValueBlocked(mUi->taux, static_cast<double>(modelParams.getTaux()));
     setValueBlocked(mUi->tauy, static_cast<double>(modelParams.getTauy()));
+    // the coefficients of the other lens model are hidden
+    setValueBlocked(mUi->fisheyeK1, static_cast<double>(modelParams.getFisheyeK1()));
+    setValueBlocked(mUi->fisheyeK2, static_cast<double>(modelParams.getFisheyeK2()));
+    setValueBlocked(mUi->fisheyeK3, static_cast<double>(modelParams.getFisheyeK3()));
+    setValueBlocked(mUi->fisheyeK4, static_cast<double>(modelParams.getFisheyeK4()));
 
     if(qIsNaN(modelParams.reprojectionError))
     {
@@ -744,7 +982,19 @@ void IntrinsicBox::applyCurrentModelParamsToUi()
     }
     else
     {
-        mUi->intrError->setText(QString("%1").arg(modelParams.reprojectionError));
+        QString text = QString("%1").arg(modelParams.reprojectionError);
+        if(!qIsNaN(modelParams.crossValidationError))
+        {
+            text += QString(", CV: %1").arg(modelParams.crossValidationError, 0, 'f', 3);
+        }
+        if(!qIsNaN(modelParams.stdDevs[0]))
+        {
+            const auto &sd = modelParams.stdDevs;
+            text += QString(", σf: %1, σc: %2")
+                        .arg(std::max(sd[0], sd[1]), 0, 'f', 2)
+                        .arg(std::max(sd[2], sd[3]), 0, 'f', 2);
+        }
+        mUi->intrError->setText(text);
     }
 
     emit paramsChanged(modelParams);
@@ -774,8 +1024,8 @@ void IntrinsicBox::checkModelParams(const IntrinsicCameraParams &modelParams)
 
 void IntrinsicBox::onQuadAspectRatioStateChanged()
 {
-    bool checked = mUi->quadAspectRatio->isChecked();
-    mUi->fy->setEnabled(!checked);
+    const bool fixedAspectRatio = mUi->quadAspectRatio->isChecked() && !isFisheyeSelected();
+    mUi->fy->setEnabled(!fixedAspectRatio);
 }
 
 void IntrinsicBox::onFixCenterStateChanged()

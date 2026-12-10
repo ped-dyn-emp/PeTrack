@@ -78,7 +78,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QComboBox" name="comboBox"/>
+        <widget class="PComboBox" name="comboBox"/>
        </item>
       </layout>
      </item>
@@ -101,6 +101,13 @@
   <tabstop>btnColor</tabstop>
   <tabstop>comboBox</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections>
   <connection>

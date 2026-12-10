@@ -1,6 +1,8 @@
 target_include_directories(petrack_core PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(petrack_core PRIVATE
+    pComboBox.cpp
+    pComboBox.h
     pdoublespinbox.cpp 
     pdoublespinbox.h   
     pGroupBox.cpp      

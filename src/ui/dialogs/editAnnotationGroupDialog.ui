@@ -86,7 +86,7 @@
           </widget>
          </item>
          <item>
-          <widget class="QComboBox" name="cmbxType"/>
+          <widget class="PComboBox" name="cmbxType"/>
          </item>
         </layout>
        </item>
@@ -216,6 +216,13 @@
   <tabstop>tblTrajectories</tabstop>
   <tabstop>btnDeleteGroup</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections>
   <connection>

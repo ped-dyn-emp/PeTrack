@@ -24,6 +24,7 @@
 #include <QString>
 #include <QStringList>
 #include <opencv2/core/types.hpp>
+#include <opencv2/objdetect/aruco_dictionary.hpp>
 #include <optional>
 
 class Petrack;
@@ -35,6 +36,7 @@ struct Sample
     std::vector<cv::Point2f> corners;
     double                   area;
     double                   skew;
+    cv::Point2d              center; /// centroid of the corners, normalized to the image size ([0,1] x [0,1])
     std::vector<bool>        coverage;
 
     double getDifference(const Sample &other) const
@@ -42,8 +44,19 @@ struct Sample
         double diff = 0;
         diff += cv::abs(area - other.area);
         diff += cv::abs(skew - other.skew);
+        // the same board pose at a different image position is a new sample
+        diff += cv::abs(center.x - other.center.x);
+        diff += cv::abs(center.y - other.center.y);
         return diff;
     }
+};
+
+struct CharucoBoardSettings
+{
+    cv::Size                            boardSize{14, 9}; /// number of squares (x, y)
+    float                               squareSize = 4.f; /// in cm
+    float                               markerSize = 3.f; /// in cm
+    cv::aruco::PredefinedDictionaryType dictionary = cv::aruco::DICT_5X5_100;
 };
 } // namespace calib
 
@@ -59,8 +72,9 @@ struct Sample
  * parameters is called intrinsic calibration.
  *
  * This class runs the intrinsic calibration of the camera
- * based on a chessboard-pattern. The dimensions of the chessboard
- * are settable by the user, but no other pattern is currently supported.
+ * based on a chessboard or ChArUco pattern, whose dimensions are
+ * settable by the user. The calibration is done for the standard,
+ * the extended and the fisheye lens model at once.
  */
 class AutoCalib
 {
@@ -105,6 +119,12 @@ public:
     }
     inline void    setLastDir(QString path) { mLastDir = path; }
     inline QString getLastDir() const { return mLastDir; }
+    inline void    setUseCharuco(bool b) { mUseCharuco = b; }
+    inline bool    getUseCharuco() const { return mUseCharuco; }
+    inline void    setCharucoBoard(const calib::CharucoBoardSettings &board) { mCharucoBoard = board; }
+    inline const calib::CharucoBoardSettings &getCharucoBoard() const { return mCharucoBoard; }
+    /// all corners used by the last successful calibration (image coordinates without border)
+    inline const std::vector<cv::Point2f> &getUsedCorners() const { return mUsedCorners; }
 
     virtual std::optional<IntrinsicModelsParameters> autoCalib(bool quadAspectRatio, bool fixCenter, bool tangDist);
     void                                             checkParamPlausibility(IntrinsicCameraParams &modelParams);
@@ -119,16 +139,6 @@ private:
     std::vector<bool>        calcXYCoverage(std::vector<cv::Point2f> &corners, cv::Size imageSize, int gridSize);
     bool isGoodSample(std::vector<calib::Sample> &goodSamples, calib::Sample &sample, std::vector<bool> &totalCoverage);
     void findGoodCalibrationSamplesFromVideo(cv::Size boardSize);
-    int  runCalibration(
-         std::vector<std::vector<cv::Point2f>> corners,
-         cv::Size                              img_size,
-         cv::Size                              board_size,
-         float                                 square_size,
-         float                                 aspect_ratio,
-         int                                   flags,
-         cv::Mat                              &camera_matrix,
-         cv::Mat                              &distortion_coeffs,
-         double                               *reproj_errs);
 
     Petrack    *mMainWindow;
     QStringList mCalibFiles;
@@ -136,6 +146,10 @@ private:
     int         mBoardSizeX, mBoardSizeY;
     float       mSquareSize;
     QString     mLastDir;
+    bool        mUseCharuco = true;
+
+    calib::CharucoBoardSettings mCharucoBoard;
+    std::vector<cv::Point2f>    mUsedCorners;
 };
 
 #endif

@@ -21,7 +21,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="dictList">
+      <widget class="PComboBox" name="dictList">
        <property name="sizeAdjustPolicy">
         <enum>QComboBox::AdjustToContents</enum>
        </property>
@@ -507,6 +507,13 @@
   <tabstop>errorCorrectionRate</tabstop>
   <tabstop>moreInfosButton</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

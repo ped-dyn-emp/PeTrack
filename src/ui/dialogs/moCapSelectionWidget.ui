@@ -74,7 +74,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="cbInputSystem"/>
+      <widget class="PComboBox" name="cbInputSystem"/>
      </item>
     </layout>
    </item>
@@ -87,6 +87,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

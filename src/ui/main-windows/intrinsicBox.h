@@ -80,6 +80,10 @@ private:
     void loadCalibFiles(QDomElement &subSubElem);
 
     IntrinsicCameraParams getXmlParams(const QDomElement &elem);
+    IntrinsicCameraParams getXmlFisheyeParams(const QDomElement &elem);
+    bool                  isFisheyeSelected() const;
+    void                  updateLensModelUi();
+    bool                  confirmModelChange();
     void                  applyCurrentModelParamsToUi();
     void                  checkModelParams(const IntrinsicCameraParams &params);
     void                  setCurrentIntrinsicCameraParameters(IntrinsicCameraParams params);
@@ -87,10 +91,12 @@ private:
 
 signals:
     void paramsChanged(IntrinsicCameraParams newParams);
+    void visualizeCornersChanged(bool visualize);
 
 private slots:
     void onExtModelCheckBoxStateChanged();
     void onExtModelCheckBoxClicked();
+    void onLensModelChanged(int index);
     void onQuadAspectRatioStateChanged();
     void onFixCenterStateChanged();
     void onTangDistStateChanged();
@@ -115,6 +121,8 @@ private slots:
     void onBoardSizeXValueChanged(int x);
     void onBoardSizeYValueChanged(int y);
     void onSquareSizeValueChanged(double s);
+    void onCalibPatternChanged(int index);
+    void onCharucoBoardChanged();
     void onCalibFilesClicked();
     void onCalibVideoClicked();
     void onIntrActiveStateChanged(int i);

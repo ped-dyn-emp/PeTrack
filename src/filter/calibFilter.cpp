@@ -27,20 +27,14 @@ Parameter<IntrinsicCameraParams> &CalibFilter::getCamParams()
     return mCamParams;
 }
 
+const Parameter<IntrinsicCameraParams> &CalibFilter::getCamParams() const
+{
+    return mCamParams;
+}
+
 CalibFilter::CalibFilter() : Filter(), mCamParams(this)
 {
-    IntrinsicCameraParams params;
-
-    constexpr double defaultFocalLength = 881;
-    constexpr double defaultCx          = 551.5;
-    constexpr double defaultCy          = 383.5;
-    params.setFx(defaultFocalLength);
-    params.setFy(defaultFocalLength);
-    params.setCx(defaultCx);
-    params.setCy(defaultCy);
-
-    // distortionCoeffs already 0-initalized
-    mCamParams.setValue(params);
+    mCamParams.setValue(IntrinsicCameraParams{});
 }
 
 /**
@@ -60,10 +54,19 @@ cv::Mat CalibFilter::act(cv::Mat &img, cv::Mat &res)
         cv::Mat camera;
         // conversion to CV_32F such that regression tests don't fail
         mCamParams.getValue().cameraMatrix.convertTo(camera, CV_32F);
-        const cv::Mat dist = mCamParams.getValue().distortionCoeffs;
+        const auto   &params = mCamParams.getValue();
+        const cv::Mat dist   = params.getModelDistortionCoeffs();
 
-        cv::initUndistortRectifyMap(
-            camera, dist, cv::Mat_<double>::eye(3, 3), camera, img.size(), CV_16SC2, map1, map2);
+        if(params.lensModel == LensModel::Fisheye)
+        {
+            cv::fisheye::initUndistortRectifyMap(
+                camera, dist, cv::Mat_<double>::eye(3, 3), camera, img.size(), CV_16SC2, map1, map2);
+        }
+        else
+        {
+            cv::initUndistortRectifyMap(
+                camera, dist, cv::Mat_<double>::eye(3, 3), camera, img.size(), CV_16SC2, map1, map2);
+        }
     }
 
     cv::remap(img, res, map1, map2, cv::INTER_LINEAR, cv::BORDER_CONSTANT);
