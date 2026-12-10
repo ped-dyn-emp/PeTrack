@@ -36,7 +36,7 @@
    <item row="16" column="0" colspan="2">
     <layout class="QHBoxLayout" name="horizontalLayout" stretch="2">
      <item>
-      <widget class="QComboBox" name="comboGroup">
+      <widget class="PComboBox" name="comboGroup">
        <property name="statusTip">
         <string/>
        </property>
@@ -212,6 +212,13 @@
   <tabstop>comboGroup</tabstop>
   <tabstop>btnAddTrajectories</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

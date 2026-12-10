@@ -2,6 +2,8 @@ target_include_directories(petrack_core PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(petrack_core PRIVATE
         backgroundItem.cpp
+        calibCornerItem.cpp
+        calibCornerItem.h
         backgroundItem.h
         codeMarkerItem.cpp
         codeMarkerItem.h

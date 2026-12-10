@@ -96,6 +96,7 @@ class ColorMarkerItem;
 class CodeMarkerItem;
 class MultiColorMarkerItem;
 class BackgroundItem;
+class CalibCornerItem;
 class AnnotationGroupItem;
 class Tracker;
 class TrackerReal;
@@ -468,6 +469,7 @@ private:
     CodeMarkerItem       *mCodeMarkerItem;
     MultiColorMarkerItem *mMultiColorMarkerItem;
     BackgroundItem       *mBackgroundItem;
+    CalibCornerItem      *mCalibCornerItem;
     MoCapItem            *mMoCapItem;
     AnnotationGroupItem  *mActionGroupItem;
     WalkAreaManager      *mWalkAreaManager;

@@ -369,7 +369,7 @@
              <item>
               <layout class="QHBoxLayout" name="horizontalLayout_4">
                <item>
-                <widget class="QComboBox" name="recoMethod">
+                <widget class="PComboBox" name="recoMethod">
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                    <horstretch>0</horstretch>
@@ -382,7 +382,7 @@
                 </widget>
                </item>
                <item>
-                <widget class="QComboBox" name="mlMethod"/>
+                <widget class="PComboBox" name="mlMethod"/>
                </item>
                <item>
                 <widget class="QPushButton" name="recoStereoShow">
@@ -693,7 +693,7 @@
                    </widget>
                   </item>
                   <item>
-                   <widget class="QComboBox" name="recoColorModel">
+                   <widget class="PComboBox" name="recoColorModel">
                     <property name="sizePolicy">
                      <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
                       <horstretch>0</horstretch>
@@ -779,7 +779,7 @@
                    </widget>
                   </item>
                   <item>
-                   <widget class="QComboBox" name="recoColorX">
+                   <widget class="PComboBox" name="recoColorX">
                     <property name="sizePolicy">
                      <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
                       <horstretch>0</horstretch>
@@ -811,7 +811,7 @@
                    </widget>
                   </item>
                   <item>
-                   <widget class="QComboBox" name="recoColorY">
+                   <widget class="PComboBox" name="recoColorY">
                     <property name="minimumSize">
                      <size>
                       <width>35</width>
@@ -3623,6 +3623,11 @@
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
   <customwidget>
    <class>PDoubleSpinBox</class>
    <extends>QWidget</extends>

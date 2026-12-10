@@ -33,6 +33,7 @@
 #include "autoCalib.h"
 #include "autosaveSettings.h"
 #include "backgroundItem.h"
+#include "calibCornerItem.h"
 #include "calibFilter.h"
 #include "codeMarkerWidget.h"
 #include "colorMarkerItem.h"
@@ -230,6 +231,15 @@ Petrack::Petrack(QString petrackVersion) :
     mCoordItem = new CoordItem(this, nullptr, coordSysBox);
     mCoordItem->setZValue(3); // groesser heisst weiter oben
 
+    mCalibCornerItem = new CalibCornerItem(*this, *getAutoCalib(), *getCalibFilter());
+    mCalibCornerItem->setZValue(2.6);
+    mCalibCornerItem->setVisible(false);
+    connect(
+        intrinsicBox,
+        &IntrinsicBox::visualizeCornersChanged,
+        this,
+        [this](bool visualize) { mCalibCornerItem->setVisible(visualize); });
+
     mViewWidget = new ViewWidget(this);
     mView       = mViewWidget->view();
 
@@ -328,6 +338,7 @@ Petrack::Petrack(QString petrackVersion) :
     mScene->addItem(mLogoItem);
     mScene->addItem(mGridItem);
     mScene->addItem(mCoordItem);
+    mScene->addItem(mCalibCornerItem);
     mScene->addItem(mTrackingRoiItem);
     mScene->addItem(mRecognitionRoiItem);
     mScene->addItem(mTrackerItem);

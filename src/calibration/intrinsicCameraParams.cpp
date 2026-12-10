@@ -25,8 +25,11 @@ IntrinsicCameraParams::IntrinsicCameraParams(const IntrinsicCameraParams &other)
 
 IntrinsicCameraParams &IntrinsicCameraParams::operator=(const IntrinsicCameraParams &other)
 {
-    cameraMatrix      = other.cameraMatrix.clone();
-    distortionCoeffs  = other.distortionCoeffs.clone();
-    reprojectionError = other.reprojectionError;
+    cameraMatrix         = other.cameraMatrix.clone();
+    distortionCoeffs     = other.distortionCoeffs.clone();
+    reprojectionError    = other.reprojectionError;
+    stdDevs              = other.stdDevs;
+    crossValidationError = other.crossValidationError;
+    lensModel            = other.lensModel;
     return *this;
 }

@@ -24,7 +24,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="stereoColor"/>
+      <widget class="PComboBox" name="stereoColor"/>
      </item>
     </layout>
    </item>
@@ -44,7 +44,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="stereoDispAlgo"/>
+      <widget class="PComboBox" name="stereoDispAlgo"/>
      </item>
     </layout>
    </item>
@@ -259,6 +259,13 @@
   <tabstop>hideWrong</tabstop>
   <tabstop>stereoExport</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

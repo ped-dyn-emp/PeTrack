@@ -1,7 +1,15 @@
-# 1.3
+# Unreleased
+
+## Headline Features
+
+- Feature: Intrinsic calibration with ChArUco boards (now the recommended pattern)
+- Feature: Fisheye (Kannala–Brandt) lens model
 
 ## Changes
 
+- Add: `calib from video` keeps only the frames that differ enough from the ones already chosen
+- Add: display cross-validation error (`CV`) and parameter standard deviations (`σf`, `σc`)
+- Add: `visualize corners` checkbox draws all corners used by the last calibration over the video
 - WKT geometry is now editable in the view
 - Fix: tab width calculation
 - Fix: catch crash when exporting file without viedeo

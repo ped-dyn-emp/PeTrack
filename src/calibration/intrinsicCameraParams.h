@@ -23,6 +23,12 @@
 #include <QMetaType>
 #include <opencv2/core.hpp>
 
+enum class LensModel
+{
+    BrownConrady = 0, /// standard OpenCV model (cv::calibrateCamera)
+    Fisheye      = 1, /// Kannala-Brandt model (cv::fisheye), suited for higher fields of view
+};
+
 /**
  * @brief struct used for storing intrinsic camera params.
  *
@@ -38,6 +44,7 @@
  *
  * It also includes the distortion parameters, which are regressed parameters of a distortion model
  * used to undistort the image into an image on which the pinhole camera is a good model.
+ * For the fisheye model only the first four distortion coefficients (k1-k4) are used.
  *
  * @warning cv::Mat only does shallow copies. If you set the member of this class, use cv::Mat::clone
  */
@@ -61,9 +68,16 @@ struct IntrinsicCameraParams
     IntrinsicCameraParams &operator=(IntrinsicCameraParams &&other) = default;
     ~IntrinsicCameraParams()                                        = default;
 
-    cv::Mat cameraMatrix      = cv::Mat::eye(cv::Size(3, 3), CV_64F);
-    cv::Mat distortionCoeffs  = cv::Mat::zeros(1, 14, CV_32F);
-    double  reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    cv::Mat   cameraMatrix      = cv::Mat::eye(cv::Size(3, 3), CV_64F);
+    cv::Mat   distortionCoeffs  = cv::Mat::zeros(1, 14, CV_32F);
+    double    reprojectionError = std::numeric_limits<double>::quiet_NaN();
+    LensModel lensModel         = LensModel::BrownConrady;
+
+    // quality measures of the last calibration, only valid together with reprojectionError
+    /// standard deviations of fx, fy, cx, cy estimated by the solver (NaN for the fisheye model)
+    cv::Vec4d stdDevs = cv::Vec4d::all(std::numeric_limits<double>::quiet_NaN());
+    /// mean projection difference [px] between models fitted to two disjoint halves of the calibration views
+    double crossValidationError = std::numeric_limits<double>::quiet_NaN();
 
     double getCx() const { return cameraMatrix.at<double>(0, 2); }
     void   setCx(double val) { cameraMatrix.at<double>(0, 2) = val; }
@@ -119,6 +133,33 @@ struct IntrinsicCameraParams
     float getTauy() const { return distortionCoeffs.at<float>(13); }
     void  setTauy(float val) { distortionCoeffs.at<float>(13) = val; }
 
+    // fisheye coefficients, stored in the first four entries of distortionCoeffs
+    float getFisheyeK1() const { return distortionCoeffs.at<float>(0); }
+    void  setFisheyeK1(float val) { distortionCoeffs.at<float>(0) = val; }
+
+    float getFisheyeK2() const { return distortionCoeffs.at<float>(1); }
+    void  setFisheyeK2(float val) { distortionCoeffs.at<float>(1) = val; }
+
+    float getFisheyeK3() const { return distortionCoeffs.at<float>(2); }
+    void  setFisheyeK3(float val) { distortionCoeffs.at<float>(2) = val; }
+
+    float getFisheyeK4() const { return distortionCoeffs.at<float>(3); }
+    void  setFisheyeK4(float val) { distortionCoeffs.at<float>(3) = val; }
+
+    /// distortion coefficients in the layout expected by the OpenCV functions of the lens model
+    cv::Mat getModelDistortionCoeffs() const
+    {
+        return lensModel == LensModel::Fisheye ? distortionCoeffs.colRange(0, 4) : distortionCoeffs;
+    }
+
+    /// marks the quality measures as invalid, e.g. after a manual change of the parameters
+    void invalidateQuality()
+    {
+        reprojectionError    = std::numeric_limits<double>::quiet_NaN();
+        stdDevs              = cv::Vec4d::all(std::numeric_limits<double>::quiet_NaN());
+        crossValidationError = std::numeric_limits<double>::quiet_NaN();
+    }
+
     float getReprojectionError() const { return reprojectionError; }
     void  setReprojectionError(float val) { reprojectionError = val; }
 
@@ -139,7 +180,7 @@ struct IntrinsicCameraParams
         {
             return false;
         }
-        return eqCamMat && eqDist && eqReprError;
+        return eqCamMat && eqDist && eqReprError && lhs.lensModel == rhs.lensModel;
     }
 
     friend bool operator!=(const IntrinsicCameraParams &lhs, const IntrinsicCameraParams &rhs) { return !(lhs == rhs); }
@@ -162,10 +203,19 @@ struct IntrinsicCameraParams
     }
 };
 
+/// default parameters of the fisheye model
+inline IntrinsicCameraParams defaultFisheyeParams()
+{
+    IntrinsicCameraParams params;
+    params.lensModel = LensModel::Fisheye;
+    return params;
+}
+
 struct IntrinsicModelsParameters
 {
     IntrinsicCameraParams oldModelParams;
     IntrinsicCameraParams extModelParams;
+    IntrinsicCameraParams fisheyeModelParams = defaultFisheyeParams();
 
     friend bool operator==(const IntrinsicModelsParameters &lhs, const IntrinsicModelsParameters &rhs) = default;
 

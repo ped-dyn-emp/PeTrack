@@ -77,6 +77,11 @@
      </item>
      <item row="0" column="2">
       <widget class="QLabel" name="intrError">
+       <property name="toolTip">
+        <string>Reprojection error: how well the model fits the detected corners.
+CV: mean projection difference between models calibrated on two halves of the images (cross-validation, large values indicate too few or too similar images).
+σf, σc: estimated standard deviation of focal length and principal point, large values indicate that the images do not determine them well (use more tilted close-ups).</string>
+       </property>
        <property name="text">
         <string/>
        </property>
@@ -85,7 +90,38 @@
     </layout>
    </item>
    <item>
-    <layout class="QGridLayout" name="_2" columnstretch="0,0,0,0">
+    <layout class="QHBoxLayout" name="LensModelLayout">
+     <item>
+      <widget class="QLabel" name="label_lensModel">
+       <property name="text">
+        <string>lens model:</string>
+       </property>
+       <property name="buddy">
+        <cstring>lensModel</cstring>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="PComboBox" name="lensModel">
+       <property name="toolTip">
+        <string>Distortion model used to undistort the image.</string>
+       </property>
+       <item>
+        <property name="text">
+         <string>standard (Brown–Conrady)</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>fisheye (Kannala–Brandt)</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QGridLayout" name="parameterLayout" columnstretch="0,0,0,0">
      <property name="leftMargin">
       <number>0</number>
      </property>
@@ -629,6 +665,134 @@
        </property>
       </widget>
      </item>
+     <item row="10" column="0">
+      <widget class="QLabel" name="label_fisheyeK1">
+       <property name="text">
+        <string>fisheye k1:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>fisheyeK1</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="10" column="1">
+      <widget class="PDoubleSpinBox" name="fisheyeK1">
+       <property name="alignment">
+        <set>Qt::AlignRight</set>
+       </property>
+       <property name="decimals">
+        <number>6</number>
+       </property>
+       <property name="minimum">
+        <double>-100000.000000000000000</double>
+       </property>
+       <property name="maximum">
+        <double>100000.000000000000000</double>
+       </property>
+       <property name="singleStep">
+        <double>0.010000000000000</double>
+       </property>
+      </widget>
+     </item>
+     <item row="10" column="2">
+      <widget class="QLabel" name="label_fisheyeK2">
+       <property name="text">
+        <string>k2:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>fisheyeK2</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="10" column="3">
+      <widget class="PDoubleSpinBox" name="fisheyeK2">
+       <property name="alignment">
+        <set>Qt::AlignRight</set>
+       </property>
+       <property name="decimals">
+        <number>6</number>
+       </property>
+       <property name="minimum">
+        <double>-100000.000000000000000</double>
+       </property>
+       <property name="maximum">
+        <double>100000.000000000000000</double>
+       </property>
+       <property name="singleStep">
+        <double>0.010000000000000</double>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="0">
+      <widget class="QLabel" name="label_fisheyeK3">
+       <property name="text">
+        <string>k3:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>fisheyeK3</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="1">
+      <widget class="PDoubleSpinBox" name="fisheyeK3">
+       <property name="alignment">
+        <set>Qt::AlignRight</set>
+       </property>
+       <property name="decimals">
+        <number>6</number>
+       </property>
+       <property name="minimum">
+        <double>-100000.000000000000000</double>
+       </property>
+       <property name="maximum">
+        <double>100000.000000000000000</double>
+       </property>
+       <property name="singleStep">
+        <double>0.010000000000000</double>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="2">
+      <widget class="QLabel" name="label_fisheyeK4">
+       <property name="text">
+        <string>k4:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>fisheyeK4</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="3">
+      <widget class="PDoubleSpinBox" name="fisheyeK4">
+       <property name="alignment">
+        <set>Qt::AlignRight</set>
+       </property>
+       <property name="decimals">
+        <number>6</number>
+       </property>
+       <property name="minimum">
+        <double>-100000.000000000000000</double>
+       </property>
+       <property name="maximum">
+        <double>100000.000000000000000</double>
+       </property>
+       <property name="singleStep">
+        <double>0.010000000000000</double>
+       </property>
+      </widget>
+     </item>
     </layout>
    </item>
    <item>
@@ -688,73 +852,339 @@
     </layout>
    </item>
    <item>
-    <layout class="QGridLayout" name="ChessboardPropertiesLayout">
-     <item row="4" column="1">
-      <widget class="QLabel" name="squareSizeLabel">
-       <property name="text">
-        <string>square size [cm]:</string>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="0">
-      <widget class="QLabel" name="chessboardProperties">
-       <property name="text">
-        <string>chessboard properties:</string>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="1">
-      <widget class="QLabel" name="boardSizeXLabel">
-       <property name="text">
-        <string>board size: x:</string>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
-       </property>
-      </widget>
-     </item>
-     <item row="4" column="2">
-      <widget class="PDoubleSpinBox" name="squareSize">
-       <property name="singleStep">
-        <double>0.100000000000000</double>
-       </property>
-       <property name="value">
-        <double>4.600000000000000</double>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="3">
-      <widget class="QLabel" name="boardSizeYLabel">
-       <property name="text">
-        <string>y:</string>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="2">
-      <widget class="PSpinBox" name="boardSizeX">
+    <layout class="QHBoxLayout" name="CalibPatternLayout">
+     <item alignment="Qt::AlignTop">
+      <widget class="PComboBox" name="calibPattern">
        <property name="toolTip">
-        <string>Number of inner corners in a row</string>
+        <string>Calibration pattern used by &quot;calib from video&quot; and &quot;calc&quot;</string>
        </property>
-       <property name="value">
-        <number>6</number>
+       <property name="currentIndex">
+        <number>1</number>
        </property>
+       <item>
+        <property name="text">
+         <string>chessboard</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>ChArUco</string>
+        </property>
+       </item>
       </widget>
      </item>
-     <item row="3" column="4">
-      <widget class="PSpinBox" name="boardSizeY">
-       <property name="toolTip">
-        <string>Number of inner corners in a column</string>
-       </property>
-       <property name="value">
-        <number>8</number>
-       </property>
-      </widget>
+     <item>
+      <layout class="QGridLayout" name="calibPatternPropertiesLayout">
+       <item row="0" column="0">
+        <widget class="QWidget" name="chessboardProperties">
+         <layout class="QGridLayout" name="ChessboardPropertiesLayout" columnstretch="0,1,0,1">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item row="0" column="0">
+           <widget class="QLabel" name="boardSizeXLabel">
+            <property name="text">
+             <string>board size: x:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="PSpinBox" name="boardSizeX">
+            <property name="toolTip">
+             <string>Number of inner corners in a row</string>
+            </property>
+            <property name="value">
+             <number>6</number>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QLabel" name="boardSizeYLabel">
+            <property name="text">
+             <string>y:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="PSpinBox" name="boardSizeY">
+            <property name="toolTip">
+             <string>Number of inner corners in a column</string>
+            </property>
+            <property name="value">
+             <number>8</number>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="squareSizeLabel">
+            <property name="text">
+             <string>square size [cm]:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="PDoubleSpinBox" name="squareSize">
+            <property name="singleStep">
+             <double>0.100000000000000</double>
+            </property>
+            <property name="value">
+             <double>4.600000000000000</double>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0" colspan="4">
+           <spacer name="chessboardPropertiesSpacer">
+            <property name="orientation">
+             <enum>Qt::Vertical</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item row="0" column="0">
+        <widget class="QWidget" name="charucoProperties">
+         <layout class="QGridLayout" name="CharucoPropertiesLayout" columnstretch="0,1,0,1">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item row="0" column="0">
+           <widget class="QLabel" name="charucoBoardSizeXLabel">
+            <property name="text">
+             <string>board size: x:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="PSpinBox" name="charucoBoardSizeX">
+            <property name="toolTip">
+             <string>Number of squares in a row</string>
+            </property>
+            <property name="minimum">
+             <number>2</number>
+            </property>
+            <property name="value">
+             <number>14</number>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QLabel" name="charucoBoardSizeYLabel">
+            <property name="text">
+             <string>y:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="PSpinBox" name="charucoBoardSizeY">
+            <property name="toolTip">
+             <string>Number of squares in a column</string>
+            </property>
+            <property name="minimum">
+             <number>2</number>
+            </property>
+            <property name="value">
+             <number>9</number>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="charucoSquareSizeLabel">
+            <property name="text">
+             <string>square size [cm]:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="PDoubleSpinBox" name="charucoSquareSize">
+            <property name="minimum">
+             <double>0.100000000000000</double>
+            </property>
+            <property name="singleStep">
+             <double>0.100000000000000</double>
+            </property>
+            <property name="value">
+             <double>4.000000000000000</double>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="2">
+           <widget class="QLabel" name="charucoMarkerSizeLabel">
+            <property name="text">
+             <string>marker size [cm]:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="PDoubleSpinBox" name="charucoMarkerSize">
+            <property name="toolTip">
+             <string>Side length of the ArUco markers inside the white squares</string>
+            </property>
+            <property name="minimum">
+             <double>0.100000000000000</double>
+            </property>
+            <property name="singleStep">
+             <double>0.100000000000000</double>
+            </property>
+            <property name="value">
+             <double>3.000000000000000</double>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="charucoDictionaryLabel">
+            <property name="text">
+             <string>dictionary:</string>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1" colspan="3">
+           <widget class="PComboBox" name="charucoDictionary">
+            <property name="toolTip">
+             <string>ArUco dictionary of the markers on the board</string>
+            </property>
+            <property name="currentIndex">
+             <number>5</number>
+            </property>
+            <item>
+             <property name="text">
+              <string>DICT_4X4_50</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_4X4_100</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_4X4_250</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_4X4_1000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_5X5_50</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_5X5_100</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_5X5_250</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_5X5_1000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_6X6_50</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_6X6_100</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_6X6_250</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_6X6_1000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_7X7_50</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_7X7_100</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_7X7_250</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_7X7_1000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>DICT_ARUCO_ORIGINAL</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
      </item>
     </layout>
    </item>
@@ -799,11 +1229,26 @@
        </property>
       </widget>
      </item>
+     <item row="1" column="0" colspan="3">
+      <widget class="QCheckBox" name="visualizeCorners">
+       <property name="toolTip">
+        <string>show all corners used by the last intrinsic calibration</string>
+       </property>
+       <property name="text">
+        <string>visualize corners</string>
+       </property>
+      </widget>
+     </item>
     </layout>
    </item>
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>PComboBox</class>
+   <extends>QComboBox</extends>
+   <header>pComboBox.h</header>
+  </customwidget>
   <customwidget>
    <class>PSpinBox</class>
    <extends>QSpinBox</extends>
@@ -817,6 +1262,7 @@
  </customwidgets>
  <tabstops>
   <tabstop>intrActive</tabstop>
+  <tabstop>lensModel</tabstop>
   <tabstop>fx</tabstop>
   <tabstop>fy</tabstop>
   <tabstop>cx</tabstop>
@@ -835,16 +1281,27 @@
   <tabstop>s4</tabstop>
   <tabstop>taux</tabstop>
   <tabstop>tauy</tabstop>
+  <tabstop>fisheyeK1</tabstop>
+  <tabstop>fisheyeK2</tabstop>
+  <tabstop>fisheyeK3</tabstop>
+  <tabstop>fisheyeK4</tabstop>
   <tabstop>quadAspectRatio</tabstop>
   <tabstop>fixCenter</tabstop>
   <tabstop>tangDist</tabstop>
   <tabstop>extModelCheckBox</tabstop>
+  <tabstop>calibPattern</tabstop>
   <tabstop>boardSizeX</tabstop>
   <tabstop>boardSizeY</tabstop>
   <tabstop>squareSize</tabstop>
+  <tabstop>charucoBoardSizeX</tabstop>
+  <tabstop>charucoBoardSizeY</tabstop>
+  <tabstop>charucoSquareSize</tabstop>
+  <tabstop>charucoMarkerSize</tabstop>
+  <tabstop>charucoDictionary</tabstop>
   <tabstop>intrCalc</tabstop>
   <tabstop>calibVideo</tabstop>
   <tabstop>calibFiles</tabstop>
+  <tabstop>visualizeCorners</tabstop>
  </tabstops>
  <resources/>
  <connections/>

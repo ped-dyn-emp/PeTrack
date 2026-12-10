@@ -187,6 +187,171 @@ TEST_CASE("IntrinsicCameraParams values")
     }
 }
 
+TEST_CASE("IntrinsicBox: calibration pattern of old projects")
+{
+    AutoCalib         autoCalib;
+    CalibFilter       filterCalib;
+    Petrack           petrack{"Unkown"};
+    Autosave          autosave(petrack);
+    PersonStorage     storage(petrack, autosave);
+    ExtrCalibration   calib(storage);
+    ExtrinsicBox      extrBox(nullptr, calib);
+    Ui::IntrinsicBox *ui      = new Ui::IntrinsicBox(); // ownership transferred to IntrinsicBox
+    auto              intrBox = IntrinsicBox(nullptr, ui, autoCalib, filterCalib, extrBox, []() {});
+
+    // new projects use the ChArUco board
+    REQUIRE(ui->calibPattern->currentIndex() == 1);
+    REQUIRE(autoCalib.getUseCharuco());
+
+    WHEN("We load a pattern without a TYPE (project older than the ChArUco support)")
+    {
+        QDomDocument doc;
+        auto         pattern = doc.createElement("PATTERN");
+        pattern.setAttribute("BOARD_SIZE_X", 6);
+        pattern.setAttribute("BOARD_SIZE_Y", 8);
+        pattern.setAttribute("SQUARE_SIZE", 4.6);
+        intrBox.getXml(pattern);
+
+        THEN("The chessboard is used")
+        {
+            CHECK(ui->calibPattern->currentIndex() == 0);
+            CHECK(!ui->chessboardProperties->isHidden());
+            CHECK(ui->charucoProperties->isHidden());
+            CHECK(!autoCalib.getUseCharuco());
+        }
+    }
+}
+
+TEST_CASE("IntrinsicBox: fisheye lens model")
+{
+    AutoCalib         autoCalib;
+    CalibFilter       filterCalib;
+    Petrack           petrack{"Unkown"};
+    Autosave          autosave(petrack);
+    PersonStorage     storage(petrack, autosave);
+    ExtrCalibration   calib(storage);
+    ExtrinsicBox      extrBox(nullptr, calib);
+    Ui::IntrinsicBox *ui      = new Ui::IntrinsicBox(); // ownership transferred to IntrinsicBox
+    auto              intrBox = IntrinsicBox(nullptr, ui, autoCalib, filterCalib, extrBox, []() {});
+
+    // the standard model is the default
+    REQUIRE(ui->lensModel->currentIndex() == static_cast<int>(LensModel::BrownConrady));
+    REQUIRE(!ui->r2->isHidden());
+    REQUIRE(ui->fisheyeK1->isHidden());
+
+    IntrinsicModelsParameters params;
+    params.fisheyeModelParams.cameraMatrix = cv::Mat(cv::Matx33d{700, 0, 500, 0, 710, 400, 0, 0, 1});
+    params.fisheyeModelParams.setFisheyeK1(0.1f);
+    params.fisheyeModelParams.setFisheyeK2(-0.2f);
+    params.fisheyeModelParams.setFisheyeK3(0.3f);
+    params.fisheyeModelParams.setFisheyeK4(-0.4f);
+    params.fisheyeModelParams.reprojectionError = 0.5;
+    intrBox.setIntrinsicCameraParams(params);
+
+    WHEN("We select the fisheye model")
+    {
+        ui->lensModel->setCurrentIndex(static_cast<int>(LensModel::Fisheye));
+
+        THEN("The fisheye parameters are used and shown")
+        {
+            const auto current = intrBox.getIntrinsicCameraParams();
+            CHECK(current.lensModel == LensModel::Fisheye);
+            CHECK(current == params.fisheyeModelParams);
+            CHECK(ui->fx->value() == Catch::Approx(700));
+            CHECK(ui->fy->value() == Catch::Approx(710));
+            CHECK(ui->fisheyeK1->value() == Catch::Approx(0.1));
+            CHECK(ui->fisheyeK2->value() == Catch::Approx(-0.2));
+            CHECK(ui->fisheyeK3->value() == Catch::Approx(0.3));
+            CHECK(ui->fisheyeK4->value() == Catch::Approx(-0.4));
+            CHECK(ui->intrError->text().toDouble() == Catch::Approx(0.5));
+        }
+        THEN("Only the options of the fisheye model are available")
+        {
+            CHECK(ui->r2->isHidden());
+            CHECK(ui->tx->isHidden());
+            CHECK(ui->s1->isHidden());
+            CHECK(!ui->fisheyeK1->isHidden());
+            CHECK(!ui->fisheyeK4->isHidden());
+            CHECK(!ui->extModelCheckBox->isEnabled());
+            CHECK(!ui->tangDist->isEnabled());
+            CHECK(!ui->quadAspectRatio->isEnabled());
+            CHECK(ui->fixCenter->isEnabled());
+        }
+        AND_WHEN("We change a fisheye coefficient in the ui")
+        {
+            ui->fisheyeK2->setValue(0.25);
+            THEN("Only the fisheye model is changed")
+            {
+                const auto newParams = intrBox.getBothIntrinsicCameraParams();
+                CHECK(newParams.fisheyeModelParams.getFisheyeK2() == Catch::Approx(0.25));
+                CHECK(qIsNaN(newParams.fisheyeModelParams.reprojectionError));
+                CHECK(newParams.oldModelParams == params.oldModelParams);
+                CHECK(newParams.extModelParams == params.extModelParams);
+            }
+        }
+        AND_WHEN("We save and load the project")
+        {
+            QDomDocument doc;
+            auto         root = doc.createElement("PETRACK");
+            root.setAttribute("VERSION", "0.9.2");
+            doc.appendChild(root);
+            QDomElement elem = doc.createElement("CALIBRATION");
+            root.appendChild(elem);
+            intrBox.setXml(elem);
+
+            AutoCalib         newAutoCalib;
+            CalibFilter       newFilterCalib;
+            Ui::IntrinsicBox *newUi      = new Ui::IntrinsicBox(); // ownership transferred to IntrinsicBox
+            auto              newIntrBox = IntrinsicBox(nullptr, newUi, newAutoCalib, newFilterCalib, extrBox, []() {});
+            for(auto subElem = elem.firstChildElement(); !subElem.isNull(); subElem = subElem.nextSiblingElement())
+            {
+                newIntrBox.getXml(subElem);
+            }
+
+            THEN("The fisheye model and its parameters are restored")
+            {
+                INFO(nodeToString(elem).toStdString());
+                CHECK(newUi->lensModel->currentIndex() == static_cast<int>(LensModel::Fisheye));
+                CHECK(!newUi->fisheyeK1->isHidden());
+                CHECK(newUi->r2->isHidden());
+                const auto loaded = newIntrBox.getBothIntrinsicCameraParams().fisheyeModelParams;
+                CHECK(loaded.lensModel == LensModel::Fisheye);
+                CHECK(loaded.getFx() == Catch::Approx(700).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getFy() == Catch::Approx(710).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getCx() == Catch::Approx(500).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getCy() == Catch::Approx(400).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getFisheyeK1() == Catch::Approx(0.1).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getFisheyeK2() == Catch::Approx(-0.2).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getFisheyeK3() == Catch::Approx(0.3).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.getFisheyeK4() == Catch::Approx(-0.4).margin(SERIALIZATION_MARGIN));
+                CHECK(loaded.reprojectionError == Catch::Approx(0.5).margin(SERIALIZATION_MARGIN));
+            }
+        }
+    }
+
+    WHEN("We load intrinsic parameters without LENS_MODEL (project older than the fisheye support)")
+    {
+        ui->lensModel->setCurrentIndex(static_cast<int>(LensModel::Fisheye));
+
+        QDomDocument doc;
+        auto         root = doc.createElement("PETRACK");
+        root.setAttribute("VERSION", "0.9.2");
+        doc.appendChild(root);
+        auto intrinsic = doc.createElement("INTRINSIC_PARAMETERS");
+        root.appendChild(intrinsic);
+        intrBox.getXml(intrinsic);
+
+        THEN("The standard model is used and the fisheye model has default parameters")
+        {
+            CHECK(ui->lensModel->currentIndex() == static_cast<int>(LensModel::BrownConrady));
+            CHECK(!ui->r2->isHidden());
+            CHECK(ui->fisheyeK1->isHidden());
+            CHECK(intrBox.getIntrinsicCameraParams().lensModel == LensModel::BrownConrady);
+            CHECK(intrBox.getBothIntrinsicCameraParams().fisheyeModelParams == defaultFisheyeParams());
+        }
+    }
+}
+
 TEST_CASE("IntrinsicBox: reading/writing xml")
 {
     AutoCalib         autoCalib;
@@ -206,6 +371,12 @@ TEST_CASE("IntrinsicBox: reading/writing xml")
         ui->boardSizeX->setValue(ui->boardSizeX->value() + 1);
         ui->boardSizeY->setValue(ui->boardSizeY->value() + 1);
         ui->squareSize->setValue(ui->squareSize->value() + 1);
+        ui->calibPattern->setCurrentIndex(1 - ui->calibPattern->currentIndex());
+        ui->charucoBoardSizeX->setValue(ui->charucoBoardSizeX->value() + 1);
+        ui->charucoBoardSizeY->setValue(ui->charucoBoardSizeY->value() + 1);
+        ui->charucoSquareSize->setValue(ui->charucoSquareSize->value() + 1);
+        ui->charucoMarkerSize->setValue(ui->charucoMarkerSize->value() + 1);
+        ui->charucoDictionary->setCurrentIndex(ui->charucoDictionary->currentIndex() + 1);
         ui->quadAspectRatio->setChecked(!ui->quadAspectRatio->isChecked());
         ui->fixCenter->setChecked(!ui->fixCenter->isChecked());
         ui->tangDist->setChecked(!ui->tangDist->isChecked());
@@ -240,6 +411,14 @@ TEST_CASE("IntrinsicBox: reading/writing xml")
                 CHECK(newUi->boardSizeX->value() == ui->boardSizeX->value());
                 CHECK(newUi->boardSizeY->value() == ui->boardSizeY->value());
                 CHECK(newUi->squareSize->value() == Catch::Approx(ui->squareSize->value()));
+                CHECK(newUi->calibPattern->currentIndex() == ui->calibPattern->currentIndex());
+                CHECK(newUi->chessboardProperties->isHidden() == ui->chessboardProperties->isHidden());
+                CHECK(newUi->charucoProperties->isHidden() == ui->charucoProperties->isHidden());
+                CHECK(newUi->charucoBoardSizeX->value() == ui->charucoBoardSizeX->value());
+                CHECK(newUi->charucoBoardSizeY->value() == ui->charucoBoardSizeY->value());
+                CHECK(newUi->charucoSquareSize->value() == Catch::Approx(ui->charucoSquareSize->value()));
+                CHECK(newUi->charucoMarkerSize->value() == Catch::Approx(ui->charucoMarkerSize->value()));
+                CHECK(newUi->charucoDictionary->currentIndex() == ui->charucoDictionary->currentIndex());
                 CHECK(newUi->quadAspectRatio->isChecked() == ui->quadAspectRatio->isChecked());
                 CHECK(newUi->fixCenter->isChecked() == ui->fixCenter->isChecked());
                 CHECK(newUi->tangDist->isChecked() == ui->tangDist->isChecked());
@@ -307,7 +486,9 @@ TEST_CASE("IntrinsicBox: reading/writing xml")
         // values need to be in valid range -5 to 5
         params.oldModelParams.distortionCoeffs =
             cv::Mat(cv::Matx<float, 1, 14>{-4.5, -4, -3.5, -3, -2.5, -2, -1.5, -1, 1, 1.5, 2, 2.5, 3, 3.5});
-        params.oldModelParams.reprojectionError = 0.5;
+        params.oldModelParams.reprojectionError    = 0.5;
+        params.oldModelParams.stdDevs              = {1.5, 1.6, 0.7, 0.8};
+        params.oldModelParams.crossValidationError = 2.5;
 
         params.extModelParams.cameraMatrix = cv::Mat(cv::Matx33d{600, 0, 5, 0, 800, 7, 0, 0, 1});
         // values need to be in valid range -5 to 5
@@ -353,6 +534,18 @@ TEST_CASE("IntrinsicBox: reading/writing xml")
                 CHECK(
                     originalParams.oldModelParams.reprojectionError ==
                     Catch::Approx(serializedParams.oldModelParams.reprojectionError));
+                CHECK(
+                    serializedParams.oldModelParams.crossValidationError ==
+                    Catch::Approx(originalParams.oldModelParams.crossValidationError));
+                for(int i = 0; i < 4; ++i)
+                {
+                    CHECK(
+                        serializedParams.oldModelParams.stdDevs[i] ==
+                        Catch::Approx(originalParams.oldModelParams.stdDevs[i]));
+                }
+                // not calculated values stay invalid
+                CHECK(qIsNaN(serializedParams.extModelParams.crossValidationError));
+                CHECK(qIsNaN(serializedParams.extModelParams.stdDevs[0]));
 
                 // check extended model parameters
                 CHECK(
