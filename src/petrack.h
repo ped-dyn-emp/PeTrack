@@ -98,6 +98,7 @@ class MultiColorMarkerItem;
 class BackgroundItem;
 class CalibCornerItem;
 class AnnotationGroupItem;
+class PersonPickItem;
 class Tracker;
 class TrackerReal;
 class MoCapStorage;
@@ -472,6 +473,7 @@ private:
     CalibCornerItem      *mCalibCornerItem;
     MoCapItem            *mMoCapItem;
     AnnotationGroupItem  *mActionGroupItem;
+    PersonPickItem       *mPersonPickItem;
     WalkAreaManager      *mWalkAreaManager;
     WalkAreaItem         *mWalkAreaItem;
 

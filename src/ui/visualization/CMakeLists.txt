@@ -25,6 +25,8 @@ target_sources(petrack_core PRIVATE
         moCapPerson.h
         multiColorMarkerItem.cpp
         multiColorMarkerItem.h
+        personPickItem.cpp
+        personPickItem.h
         roiItem.cpp
         roiItem.h
         stereoItem.cpp

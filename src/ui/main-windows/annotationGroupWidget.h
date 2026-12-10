@@ -23,6 +23,7 @@
 #include "annotationGroupTreeModel.h"
 
 #include <QWidget>
+#include <set>
 
 class AnnotationGroupManager;
 class Animation;
@@ -52,6 +53,14 @@ public:
     AnnotationGroupWidget &operator=(const AnnotationGroupWidget &) = delete;
     AnnotationGroupWidget &operator=(AnnotationGroupWidget &&)      = delete;
 
+    void setPickedPersons(const std::set<int> &persons);
+
+    void setPickingActive(bool active);
+
+signals:
+    void personPickingRequested(const std::set<int> &preselected);
+    void personPickingStopRequested();
+
 private:
     /**
      * Populates the tree view in the main panel.
@@ -61,6 +70,7 @@ private:
     void populateTreeView();
 
     void addTrajectories();
+    void togglePicking(bool active);
 
     /**
      * Fetches available groups and sets them to the combo box

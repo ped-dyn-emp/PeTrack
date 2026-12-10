@@ -60,6 +60,7 @@
 #include "pIO.h"
 #include "pMessageBox.h"
 #include "person.h"
+#include "personPickItem.h"
 #include "petrack.h"
 #include "player.h"
 #include "recognition.h"
@@ -288,6 +289,26 @@ Petrack::Petrack(QString petrackVersion) :
     mActionGroupItem = new AnnotationGroupItem(mGroupManager, *this, mPersonStorage, mAnimation);
     mActionGroupItem->setZValue(6);
 
+    mPersonPickItem = new PersonPickItem(*this, mPersonStorage);
+    mPersonPickItem->setZValue(7);
+    connect(
+        mGroupingWidget,
+        &AnnotationGroupWidget::personPickingRequested,
+        mPersonPickItem,
+        &PersonPickItem::startPicking);
+    connect(
+        mGroupingWidget,
+        &AnnotationGroupWidget::personPickingStopRequested,
+        mPersonPickItem,
+        &PersonPickItem::finishPicking);
+    connect(
+        mPersonPickItem, &PersonPickItem::selectionChanged, mGroupingWidget, &AnnotationGroupWidget::setPickedPersons);
+    connect(
+        mPersonPickItem,
+        &PersonPickItem::pickingFinished,
+        mGroupingWidget,
+        [this]() { mGroupingWidget->setPickingActive(false); });
+
     mControlWidget->getColorPlot()->setPersonStorage(&mPersonStorage);
 #ifdef QWT
     mControlWidget->getAnalysePlot()->setTrackerReal(mTrackerReal);
@@ -343,6 +364,7 @@ Petrack::Petrack(QString petrackVersion) :
     mScene->addItem(mRecognitionRoiItem);
     mScene->addItem(mTrackerItem);
     mScene->addItem(mActionGroupItem);
+    mScene->addItem(mPersonPickItem);
     mScene->addItem(mStereoItem);
     mScene->addItem(mColorMarkerItem);
     mScene->addItem(mCodeMarkerItem);
@@ -401,6 +423,22 @@ Petrack::Petrack(QString petrackVersion) :
 
     auto *goToEnd = new QShortcut{QKeySequence("Shift+d"), this};
     connect(goToEnd, &QShortcut::activated, this, [this]() { mControlWidget->onTrackGotoEndNrClicked(); });
+
+    auto *annotationPickingFinishShortcut = new QShortcut{QKeySequence(Qt::Key_Escape), this};
+    // application wide, so Escape also works while the annotation window has the focus
+    annotationPickingFinishShortcut->setContext(Qt::ApplicationShortcut);
+    annotationPickingFinishShortcut->setEnabled(false);
+    connect(annotationPickingFinishShortcut, &QShortcut::activated, mPersonPickItem, &PersonPickItem::finishPicking);
+    connect(
+        mGroupingWidget,
+        &AnnotationGroupWidget::personPickingRequested,
+        annotationPickingFinishShortcut,
+        [annotationPickingFinishShortcut]() { annotationPickingFinishShortcut->setEnabled(true); });
+    connect(
+        mPersonPickItem,
+        &PersonPickItem::pickingFinished,
+        annotationPickingFinishShortcut,
+        [annotationPickingFinishShortcut]() { annotationPickingFinishShortcut->setEnabled(false); });
 
     // TODO delete once we get Options to be value only (i.e. no Pointer/Ref anymore)
     mReco.getCodeMarkerOptions().setControlWidget(mControlWidget);

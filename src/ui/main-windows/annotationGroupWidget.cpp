@@ -64,6 +64,7 @@ AnnotationGroupWidget::AnnotationGroupWidget(
         this,
         &AnnotationGroupWidget::populateTreeView);
     connect(mUi->btnAddTrajectories, &QPushButton::pressed, this, &AnnotationGroupWidget::addTrajectories);
+    connect(mUi->btnPickPersons, &QPushButton::clicked, this, &AnnotationGroupWidget::togglePicking);
 
     // group selection combo box
     connect(&mGroupManager, &AnnotationGroupManager::groupsChanged, this, &AnnotationGroupWidget::updateComboBox);
@@ -77,6 +78,7 @@ AnnotationGroupWidget::AnnotationGroupWidget(
     // TODO unhide, when implementing polygon selection feature
     mUi->btnPolygonSelection->setVisible(false);
     mUi->btnReset->setVisible(false);
+    setPickingActive(false);
 
 
     mUi->treeView->setModel(&mTreeModel);
@@ -256,6 +258,47 @@ void AnnotationGroupWidget::addTrajectories()
             tr("Warning"),
             QString("Could not add trajectory %1, maybe it does not exist?").arg(fail));
     }
+}
+
+void AnnotationGroupWidget::togglePicking(bool active)
+{
+    if(!active)
+    {
+        emit personPickingStopRequested();
+        return;
+    }
+
+    std::set<int> preselected;
+    try
+    {
+        preselected = splitCompactString(mUi->txtTrajectoriesToAdd->text().toStdString());
+    }
+    catch(...)
+    {
+        // start without preselection because of empty or invalid input
+    }
+
+    setPickingActive(true);
+    emit personPickingRequested(preselected);
+}
+
+void AnnotationGroupWidget::setPickedPersons(const std::set<int> &persons)
+{
+    QStringList ids;
+    for(int id : persons)
+    {
+        ids << QString::number(id);
+    }
+    mUi->txtTrajectoriesToAdd->setText(ids.join(", "));
+}
+
+void AnnotationGroupWidget::setPickingActive(bool active)
+{
+    mUi->lblPickHint->setVisible(active);
+    mUi->txtTrajectoriesToAdd->setEnabled(!active);
+    // the button doubles as stop button while picking
+    mUi->btnPickPersons->setChecked(active);
+    mUi->btnPickPersons->setText(active ? tr("stop picking") : tr("pick in view"));
 }
 
 void AnnotationGroupWidget::updateComboBox()

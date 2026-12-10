@@ -7,6 +7,7 @@
 
 ## Changes
 
+- Annotation tab: add button to pick persons in the view by clicking on them
 - Add: `calib from video` keeps only the frames that differ enough from the ones already chosen
 - Add: display cross-validation error (`CV`) and parameter standard deviations (`σf`, `σc`)
 - Add: `visualize corners` checkbox draws all corners used by the last calibration over the video
