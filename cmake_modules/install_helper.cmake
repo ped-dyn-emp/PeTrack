@@ -104,6 +104,13 @@ install(FILES "${CMAKE_SOURCE_DIR}/ReadMe.md" "${CMAKE_SOURCE_DIR}/LICENSE" DEST
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/deps/ezc3d/LICENSE" DESTINATION "Licenses/ezc3d_license/")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/deps/spdlog/LICENSE" DESTINATION "Licenses/spdlog_license/")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/deps/hdf5/LICENSE" DESTINATION "Licenses/hdf5_license/")
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/deps/HiGHS/LICENSE.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/deps/HiGHS/THIRD_PARTY_NOTICES.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/deps/HiGHS/extern/pdqsort/license.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/deps/HiGHS/extern/zstr/LICENSE"
+    DESTINATION "Licenses/HiGHS_license/"
+)
 
 ##################################################################
 #                         PACKAGE                                #

@@ -1,0 +1,10 @@
+function(build_highs)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_CXX_EXE OFF)
+    set(BUILD_TESTING OFF)
+    set(BUILD_EXAMPLES OFF)
+    set(BUILD_SHARED_EXTRAS_LIB OFF)
+    set(ZLIB OFF)
+
+    add_subdirectory(${CMAKE_SOURCE_DIR}/deps/HiGHS EXCLUDE_FROM_ALL)
+endfunction()

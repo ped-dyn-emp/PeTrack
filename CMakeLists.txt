@@ -25,6 +25,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(helper_functions)
 include(FindOrBuildHDF5)
+include(BuildHiGHS)
 
 # Set default build type to release
 set(default_build_type "Release")
@@ -189,6 +190,9 @@ set(BUILD_SHARED_LIBS ${DUMMY})
 
 # HDF5
 find_or_build_hdf5()
+# HiGHS
+build_highs()
+
 # if win32 and mingw use in 3rd party
 if (USE_3RD_PARTY)
   # Setting path to OpenCV
@@ -322,6 +326,12 @@ target_link_libraries(petrack_core PUBLIC ezc3d)
 #*****************************************************************
 target_link_libraries(petrack_core PUBLIC hdf5-static hdf5_cpp-static)
 target_include_directories(petrack_core PUBLIC "${CMAKE_SOURCE_DIR}/deps/hdf5/src" "${CMAKE_SOURCE_DIR}/deps/hdf5/c++/src")
+
+#*************************************************************
+# Linking HiGHS                                              *
+#*************************************************************
+target_link_libraries(petrack_core PUBLIC highs)
+
 #*************************************************************
 # Handling of Options                                        *
 #*************************************************************
