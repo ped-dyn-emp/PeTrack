@@ -540,11 +540,6 @@ void Control::setScrollAreaMinimumWidth(QScrollArea *scrollArea, QWidget *scroll
 }
 
 
-void Control::setScene(QGraphicsScene *sc)
-{
-    mScene = sc;
-}
-
 int Control::getCurrentTab() const
 {
     return mUi->tabs->currentIndex();
@@ -690,15 +685,6 @@ int Control::getTrackShowBefore() const
 int Control::getTrackShowAfter() const
 {
     return mUi->trackShowAfter->value();
-}
-
-bool Control::getTrackShow() const
-{
-    return mUi->trackShow->isChecked();
-}
-void Control::setTrackShow(bool b)
-{
-    mUi->trackShow->setChecked(b);
 }
 
 QColor Control::getTrackPathColor() const
@@ -1018,10 +1004,6 @@ bool Control::getAdaptiveLevel() const
     return mUi->adaptiveLevel->isChecked();
 }
 
-int Control::getFilterBorderSize() const
-{
-    return mFilterBefore->getFilterBorderSize();
-}
 void Control::setFilterBorderSizeMin(int i)
 {
     mFilterBefore->setFilterBorderSizeMin(i);
@@ -2845,12 +2827,6 @@ reco::RecognitionMethod Control::getRecoMethod() const
     return method.value<reco::RecognitionMethod>();
 }
 
-reco::MlMethod Control::getMlMethod() const
-{
-    auto method = mUi->mlMethod->itemData(mUi->mlMethod->currentIndex());
-    return method.value<reco::MlMethod>();
-}
-
 void Control::onColorPickerButtonClicked(bool checked)
 {
     GraphicsView *view = mMainWindow->getView();
@@ -2909,26 +2885,6 @@ bool Control::getColors(QColor &clickedColor, QColor &toColor, QColor &fromColor
 void Control::replotColorplot()
 {
     mUi->colorPlot->replot();
-}
-
-bool Control::isTestEqualChecked() const
-{
-    return mCorrectionWidget->getTestEqualChecked();
-}
-
-bool Control::isTestVelocityChecked() const
-{
-    return mCorrectionWidget->getTestVelocityChecked();
-}
-
-bool Control::isTestInsideChecked() const
-{
-    return mCorrectionWidget->getTestInsideChecked();
-}
-
-bool Control::isTestLengthChecked() const
-{
-    return mCorrectionWidget->getTestLengthChecked();
 }
 
 void Control::setMapX(int val)

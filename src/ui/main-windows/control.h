@@ -85,8 +85,7 @@ public:
         AlignmentGridBox    *gridBox,
         WalkAreaWidget      *walkArea);
 
-    void setScene(QGraphicsScene *sc);
-    int  getCurrentTab() const;
+    int getCurrentTab() const;
 
     void toggleTrackActive();
     bool isTrackActiveChecked() const;
@@ -102,22 +101,17 @@ public:
     void       toggleShowOnly();
     QLineEdit *trackShowOnlyNrList();
     QLineEdit *trackShowMarkerIDsNrList();
-    void       setTrackNumberNow(const QString &val);
     void       setTrackShowOnlyNr(int val);
     int        getTrackShowOnlyNr() const;
-    void       setTrackNumberAll(const QString &number);
     void       setTrackShowOnlyNrMaximum(int max);
     void       setTrackShowOnly(Qt::CheckState state);
     bool       isTrackShowOnlyChecked() const;
     bool       isTrackShowOnlyListChecked() const;
     void       setTrackShowOnlyListChecked(bool checked);
     bool       isTrackShowMarkerIDsListChecked() const;
-    void       setTrackNumberVisible(const QString &value);
     bool       isTrackOnlySelectedChecked() const;
     int        getTrackShowBefore() const;
     int        getTrackShowAfter() const;
-    bool       getTrackShow() const;
-    void       setTrackShow(bool b);
     QColor     getTrackPathColor() const;
     void       setTrackPathColor(QColor col);
     QColor     getTrackGroundPathColor() const;
@@ -174,7 +168,6 @@ public:
 
 
     reco::RecognitionMethod getRecoMethod() const;
-    reco::MlMethod          getMlMethod() const;
 
     bool getTrackRoiShow() const;
     void setTrackRoiShow(bool b);
@@ -184,15 +177,11 @@ public:
 
     bool getAdaptiveLevel() const;
 
-    int  getFilterBorderSize() const;
     void setFilterBorderSizeMin(int i);
     void setFilterBorderSizeMax(int i);
     bool isFilterBgChecked() const;
     bool isFilterBgDeleteTrjChecked() const;
     int  getFilterBgDeleteNumber() const;
-
-    double getCalibReprError() const;
-    void   setCalibReprError(double d);
 
     const ExtrinsicParameters &getExtrinsicParameters() const;
     void                       loadExtrinsicCalibFile();
@@ -220,11 +209,6 @@ public:
     bool       isLoading() const;
     ColorPlot *getColorPlot() const;
     void       replotColorplot();
-
-    bool isTestEqualChecked() const;
-    bool isTestVelocityChecked() const;
-    bool isTestInsideChecked() const;
-    bool isTestLengthChecked() const;
 
     void setMapX(int val);
     int  getMapX() const;
