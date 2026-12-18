@@ -1,0 +1,6 @@
+# z: can be 3d position or height of person (alternating or not)
+# viewAngle: angle of view of camera to person from perpendicular [0..Pi/2]
+# id frame x/cm y/cm z/cm viewAngle
+1 0 100 200 180 30
+1 1 110 210 180 -1
+2 5 300 400 170 15

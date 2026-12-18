@@ -234,7 +234,6 @@ public:
     Qt::CheckState getTrackAlternateHeight() const;
     bool           isExportElimTpChecked() const;
     bool           isExportElimTrjChecked() const;
-    bool           isExportSmoothChecked() const;
     bool           isExportViewDirChecked() const;
     bool           isExportAngleOfViewChecked() const;
     bool           isExportMarkerIDChecked() const;

@@ -1,0 +1,13 @@
+# personal information:
+# ID| Comment
+#  1|first person
+#   |second line
+#   |third line
+#  2|second person
+# z: can be 3d position or height of person (alternating or not)
+# viewDirX viewDirY viewDirZ: vector of direction of head of person
+# viewAngle: angle of view of camera to person from perpendicular [0..Pi/2]
+# id frame x/m y/m z/m viewDirX viewDirY viewDirZ viewAngle markerID
+1 0 1 2 0.5 0.6 0.8 0 30 42
+1 1 1.1 2.1 0.6 0 0 0 -1 42
+2 5 3 4 0.7 1 0 0 15 -1

@@ -19,6 +19,7 @@
 - Renamed `show number` to `show person number`
 - Add: `colors...` window in the tracking tab to change all visualization colors in one place, incl. new colors for recognized/tracked/person number
 - Fix: `start`/`middle`/`end` buttons and shortcuts shift+s/shift+d no longer jump when `show only person` is unchecked or the person number does not exist
+- Removed the `smooth` export option
 
 # 1.2
 

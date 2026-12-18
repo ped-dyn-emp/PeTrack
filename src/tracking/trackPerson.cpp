@@ -921,36 +921,12 @@ ParseResult parseTrackPerson(
 
 QTextStream &operator<<(QTextStream &s, const TrackPerson &tp)
 {
-    s << tp.nr() << " " << tp.height() << " " << tp.firstFrame() << " " << tp.lastFrame() << " " << tp.colCount() << " "
-      << tp.color();
-    if(Petrack::trcVersion > 3)
-    {
-        s << " " << tp.getMarkerID();
-    }
-    s << " " << tp.size();
-    s << Qt::endl << tp.serializeComment() << Qt::endl;
-    for(int i = 0; i < tp.size(); ++i)
-    {
-        s << tp.at(i) << Qt::endl;
-    }
-    return s;
+    return TrackPerson::streamTrackPerson(s, tp, Petrack::trcVersion);
 }
 
 std::ostream &operator<<(std::ostream &s, const TrackPerson &tp)
 {
-    s << tp.nr() << " " << tp.height() << " " << tp.firstFrame() << " " << tp.lastFrame() << " " << tp.colCount() << " "
-      << tp.color();
-    if(Petrack::trcVersion > 3)
-    {
-        s << " " << tp.getMarkerID();
-    }
-    s << " " << tp.size();
-    s << std::endl << tp.serializeComment() << std::endl;
-    for(int i = 0; i < tp.size(); ++i)
-    {
-        s << tp.at(i) << std::endl;
-    }
-    return s;
+    return TrackPerson::streamTrackPerson(s, tp, Petrack::trcVersion);
 }
 
 

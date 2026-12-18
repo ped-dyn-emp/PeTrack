@@ -23,6 +23,8 @@
 #include <QtOpenGLWidgets/QOpenGLWidget>
 
 // Added for Qt5 support
+#include "IO/exportTrc.h"
+#include "IO/exportTxt.h"
 #include "YOLOMarkerWidget.h"
 #include "aboutDialog.h"
 #include "alignmentGridBox.h"
@@ -92,6 +94,21 @@
 #include <ctime>
 #include <deque>
 #include <opencv2/opencv.hpp>
+
+
+namespace
+{
+// POD used only to read the HDF5 personal_details dataset: HDF5 allocates the variable-length
+// comment string and vlenReclaim frees it, so this needs a raw char* (unlike the owning
+// PersonalDetailsHdf5, whose comment is a std::string).
+struct PersonalDetailsHdf5Read
+{
+    int   id;
+    int   markerId;
+    float height;
+    char *comment;
+};
+} // namespace
 
 
 // Reihenfolge des anlegens der objekte ist sehr wichtig
@@ -3119,8 +3136,8 @@ void Petrack::importTracker(QString dest) // default = ""
                 hsize_t       personalDims[1];
                 personalSpace.getSimpleExtentDims(personalDims);
 
-                H5::CompType                     personalType = personalDataset.getCompType();
-                std::vector<PersonalDetailsHdf5> personalData(personalDims[0]);
+                H5::CompType                         personalType = personalDataset.getCompType();
+                std::vector<PersonalDetailsHdf5Read> personalData(personalDims[0]);
                 personalDataset.read(personalData.data(), personalType);
 
                 auto hasMember = [&](const char *name) -> bool
@@ -3146,7 +3163,7 @@ void Petrack::importTracker(QString dest) // default = ""
                 // hdf5 data is in meters
                 constexpr float conversionFactorToCM = 100.0F;
 
-                std::map<int, PersonalDetailsHdf5> personalDetailsMap;
+                std::map<int, PersonalDetailsHdf5Read> personalDetailsMap;
                 for(const auto &details : personalData)
                 {
                     personalDetailsMap[details.id] = details;
@@ -3197,7 +3214,7 @@ void Petrack::importTracker(QString dest) // default = ""
 
                     if(personalDetailsMap.find(persId) != personalDetailsMap.end())
                     {
-                        const PersonalDetailsHdf5 &details = personalDetailsMap[persId];
+                        const PersonalDetailsHdf5Read &details = personalDetailsMap[persId];
                         trackPerson.setHeight(details.height * conversionFactorToCM);
                         if(hasMarkerId)
                         {
@@ -3283,7 +3300,6 @@ int Petrack::calculateRealTracker()
         mStereoWidget->stereoUseCalibrationCenter->isChecked(),
         mControlWidget->isExportElimTpChecked(),
         mControlWidget->isExportElimTrjChecked(),
-        mControlWidget->isExportSmoothChecked(),
         mControlWidget->isExportViewDirChecked(),
         mControlWidget->isExportAngleOfViewChecked(),
         mControlWidget->isExportMarkerIDChecked(),
@@ -3332,6 +3348,16 @@ void Petrack::exportTracker(QString dest) // default = ""
                                      mMultiColorMarkerWidget->autoCorrect->isChecked() &&
                                      mMultiColorMarkerWidget->autoCorrectOnlyExport->isChecked();
 
+        // export options shared by the txt and HDF5 exporters, built once
+        IO::ExportOptions opts;
+        opts.alternateHeight        = mControlWidget->getTrackAlternateHeight();
+        opts.useTrackpoints         = mStereoWidget->stereoUseForExport->isChecked();
+        opts.exportViewingDirection = mControlWidget->isExportViewDirChecked();
+        opts.exportAngleOfView      = mControlWidget->isExportAngleOfViewChecked();
+        opts.exportUseM             = mControlWidget->isExportUseMeterChecked();
+        opts.exportMarkerID         = mControlWidget->isExportMarkerIDChecked();
+        opts.exportComment          = mControlWidget->isExportCommentChecked();
+
         if(dest.endsWith(".trc", Qt::CaseInsensitive))
         {
             QTemporaryFile file;
@@ -3341,16 +3367,6 @@ void Petrack::exportTracker(QString dest) // default = ""
                 PCritical(this, tr("PeTrack"), tr("Cannot open %1:\n%2.").arg(dest).arg(file.errorString()));
                 return;
             }
-            QProgressDialog progress(
-                "Export TRC-File", nullptr, 0, static_cast<int>(mPersonStorage.nbPersons() + 1), this->window());
-            progress.setWindowTitle("Export .trc-File");
-            progress.setWindowModality(Qt::WindowModal);
-            progress.setVisible(true);
-            progress.setValue(0);
-            progress.setLabelText(QString("Export tracking data ..."));
-
-            qApp->processEvents();
-
             trcVersion = 6;
 
             SPDLOG_INFO(
@@ -3360,21 +3376,9 @@ void Petrack::exportTracker(QString dest) // default = ""
                 trcVersion);
             QTextStream out(&file);
 
-            out << "version " << trcVersion << Qt::endl;
-            out << mPersonStorage.nbPersons() << Qt::endl;
-            const auto &persons = mPersonStorage.getPersons();
-            for(size_t i = 0; i < persons.size(); ++i)
-            {
-                qApp->processEvents();
-                progress.setLabelText(QString("Export person %1 of %2 ...").arg(i + 1).arg(mPersonStorage.nbPersons()));
-                progress.setValue(static_cast<int>(i + 1));
-                out << persons[i] << Qt::endl;
-            }
+            IO::exportTrc(out, mPersonStorage.getPersons(), trcVersion);
             file.flush();
             file.close();
-
-            progress.setLabelText(QString("Save file ..."));
-            qApp->processEvents();
 
             if(QFile::exists(dest))
             {
@@ -3389,8 +3393,6 @@ void Petrack::exportTracker(QString dest) // default = ""
                     tr("Could not export tracking data.\n"
                        "Please try again!"));
             }
-
-            progress.setValue(static_cast<int>(mPersonStorage.nbPersons() + 1));
 
             SPDLOG_INFO("finished.");
             mAutosave.resetTrackPersonCounter();
@@ -3439,7 +3441,6 @@ void Petrack::exportTracker(QString dest) // default = ""
                 mStereoWidget->stereoUseCalibrationCenter->isChecked(),
                 mControlWidget->isExportElimTpChecked(),
                 mControlWidget->isExportElimTrjChecked(),
-                mControlWidget->isExportSmoothChecked(),
                 mControlWidget->isExportViewDirChecked(),
                 mControlWidget->isExportAngleOfViewChecked(),
                 mControlWidget->isExportMarkerIDChecked(),
@@ -3451,38 +3452,32 @@ void Petrack::exportTracker(QString dest) // default = ""
             out << "# raw trajectory file: " << QFileInfo(getTrackFileName()).fileName() << Qt::endl;
             out << "# framerate: " << mAnimation.getSequenceFPS() << " fps" << Qt::endl;
 
-            if(mControlWidget->isExportCommentChecked())
+            // Collect the per-person comments; exportTxt only writes them when opts.exportComment.
+            QStringList comments;
+            comments.reserve(static_cast<int>(mPersonStorage.nbPersons()));
+            for(int i = 0; i < static_cast<int>(mPersonStorage.nbPersons()); ++i)
             {
-                out << "# personal information:" << Qt::endl;
-                out << "# ID| Comment" << Qt::endl;
+                comments.append(mPersonStorage.at(i).comment());
+            }
 
-                // std out
+            mTrackerReal->exportTxt(comments, out, opts);
+
+            // Console log of the comment table (unchanged behaviour).
+            if(opts.exportComment)
+            {
                 SPDLOG_INFO("Printing comment table...");
                 SPDLOG_INFO("ID  | Comment");
                 SPDLOG_INFO("----|----------------");
-
-                for(int i = 0; i < static_cast<int>(mPersonStorage.nbPersons()); ++i)
+                for(int i = 0; i < comments.size(); ++i)
                 {
-                    auto commentSplit = mPersonStorage.at(i).comment().split("\n", Qt::KeepEmptyParts);
-                    out << "#" << qSetFieldWidth(3) << (i + 1) << qSetFieldWidth(0) << "|" << commentSplit.at(0)
-                        << Qt::endl;
+                    auto commentSplit = comments.at(i).split("\n", Qt::KeepEmptyParts);
                     SPDLOG_INFO("{:04d}|{}", (i + 1), commentSplit.at(0));
-                    commentSplit.pop_front();
-                    for(const QString &line : commentSplit)
+                    for(int k = 1; k < commentSplit.size(); ++k)
                     {
-                        out << "#" << qSetFieldWidth(3) << " " << qSetFieldWidth(0) << "|" << line << Qt::endl;
-                        SPDLOG_INFO("    |{}", line);
+                        SPDLOG_INFO("    |{}", commentSplit.at(k));
                     }
                 }
             }
-            mTrackerReal->exportTxt(
-                out,
-                mControlWidget->getTrackAlternateHeight(),
-                mStereoWidget->stereoUseForExport->isChecked(),
-                mControlWidget->isExportViewDirChecked(),
-                mControlWidget->isExportAngleOfViewChecked(),
-                mControlWidget->isExportUseMeterChecked(),
-                mControlWidget->isExportMarkerIDChecked());
             // out << *mTrackerReal;
             file.flush();
             file.close();
@@ -3536,20 +3531,11 @@ void Petrack::exportTracker(QString dest) // default = ""
                     mStereoWidget->stereoUseCalibrationCenter->isChecked(),
                     mControlWidget->isExportElimTpChecked(),
                     mControlWidget->isExportElimTrjChecked(),
-                    mControlWidget->isExportSmoothChecked(),
                     mControlWidget->isExportViewDirChecked(),
                     mControlWidget->isExportAngleOfViewChecked(),
                     mControlWidget->isExportMarkerIDChecked(),
                     autoCorrectOnlyExport);
-                mTrackerReal->exportHdf5(
-                    dest,
-                    mAnimation.getSequenceFPS(),
-                    mControlWidget->getTrackAlternateHeight(),
-                    mStereoWidget->stereoUseForExport->isChecked(),
-                    mControlWidget->isExportViewDirChecked(),
-                    mControlWidget->isExportAngleOfViewChecked(),
-                    mControlWidget->isExportMarkerIDChecked(),
-                    mControlWidget->isExportCommentChecked());
+                mTrackerReal->exportHdf5(dest, mAnimation.getSequenceFPS(), opts);
             }
             catch(std::runtime_error &e)
             {
@@ -3586,7 +3572,6 @@ void Petrack::exportTracker(QString dest) // default = ""
                 mStereoWidget->stereoUseCalibrationCenter->isChecked(),
                 mControlWidget->isExportElimTpChecked(),
                 mControlWidget->isExportElimTrjChecked(),
-                mControlWidget->isExportSmoothChecked(),
                 mControlWidget->isExportViewDirChecked(),
                 mControlWidget->isExportAngleOfViewChecked(),
                 mControlWidget->isExportMarkerIDChecked(),
@@ -3639,7 +3624,6 @@ void Petrack::exportTracker(QString dest) // default = ""
                 mStereoWidget->stereoUseCalibrationCenter->isChecked(),
                 mControlWidget->isExportElimTpChecked(),
                 mControlWidget->isExportElimTrjChecked(),
-                mControlWidget->isExportSmoothChecked(),
                 mControlWidget->isExportViewDirChecked(),
                 mControlWidget->isExportAngleOfViewChecked(),
                 mControlWidget->isExportMarkerIDChecked(),

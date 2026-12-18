@@ -19,12 +19,15 @@
 #ifndef TRACKERREAL_H
 #define TRACKERREAL_H
 
+#include "IO/exportOptions.h"
 #include "colorPlot.h"
 #include "imageItem.h"
 #include "tracker.h"
 #include "vector.h"
 
 #include <QList>
+#include <QStringList>
+#include <string>
 #include <utility>
 
 class PersonStorage;
@@ -56,10 +59,10 @@ struct TrackPointOptionalInfoHdf5
 
 struct PersonalDetailsHdf5
 {
-    int   id;
-    int   markerId;
-    float height;
-    char *comment;
+    int         id;
+    int         markerId;
+    float       height;
+    std::string comment; ///< owns the comment; the HDF5 write borrows a char* from it (see exportHdf5.cpp)
 };
 
 struct MissingFrame
@@ -194,6 +197,9 @@ private:
     Petrack       *mMainWindow;
     PersonStorage &mPersonStorage;
 
+    // replays the sequence to find dropped frames; used by calculate()
+    std::vector<MissingFrame> computeDroppedFrames(Petrack *petrack);
+
 public:
     inline double xMin() const { return mXMin; }
     inline double xMax() const { return mXMax; }
@@ -225,7 +231,6 @@ public:
         bool                            useCalibrationCenter   = true,
         bool                            exportElimTp           = false,
         bool                            exportElimTrj          = false,
-        bool                            exportSmooth           = true,
         bool                            exportViewingDirection = false,
         bool                            exportAngleOfView      = false,
         bool                            exportMarkerID         = false,
@@ -237,35 +242,41 @@ public:
     int  smallestFirstFrame();
     int  smallestLastFrame();
 
-    // alternateHeight true, wenn keine eindeutige personengroesse ausgegeben wird, sondern fuer jeden pounkt andere
-    void exportTxt(
-        QTextStream &out,
-        bool         alternateHeight,
-        bool         useTrackpoints,
-        bool         exportViewingDirection,
-        bool         exportAngleOfView,
-        bool         exportUseM,
-        bool         exportMarkerID);
+    // reacts to every export option (incl. opts.exportComment); comments is the per-person comment list
+    void exportTxt(const QStringList &comments, QTextStream &out, const IO::ExportOptions &opts);
     void exportDat(QTextStream &out, bool alternateHeight, bool useTrackpoints); // fuer gnuplot
     void exportXml(QTextStream &outXml, bool alternateHeight, bool useTrackpoints);
-    void exportHdf5(
-        const QString &filename,
-        float          fps,
-        bool           alternateHeight,
-        bool           useTrackpoints,
-        bool           exportViewingDirection,
-        bool           exportAngleOfView,
-        bool           exportMarkerID,
-        bool           exportComment);
-
-    void createHdf5Attribute(H5::H5Object &obj, const std::string &name, const std::string &description);
-    template <typename T>
-    void createGroupHdf5Attribute(H5::H5Object &object, const std::string &name, const T &value) const;
-    std::vector<MissingFrame> computeDroppedFrames(Petrack *petrack);
+    void exportHdf5(const QString &dest, float fps, const IO::ExportOptions &opts);
 };
 
 namespace utils
 {
+/// What to do with one track point in the alternate-height path (see resolveAlternateHeight).
+struct HeightResolution
+{
+    enum class Action
+    {
+        Keep,          ///< insert the point using z
+        Skip,          ///< drop this point (extrapolated height + elim. tp.)
+        DropTrajectory ///< abandon the whole person (no height at all + elim. trj.)
+    };
+
+    Action action            = Action::Keep;
+    bool   advanceFirstFrame = false; ///< with Skip: the dropped point was at the start
+    double z                 = 0.0;   ///< resolved z, valid when action == Keep
+};
+
+/// Height/elimination decision pulled out of TrackerReal::calculate so it can be tested.
+/// nearestZ: z from getNearestZ (<0 = none); extrapolated: 0 exact / 1 start / 2 end;
+/// defaultHeight, altitude in cm; exportElimTp/Trj: the two elimination options.
+HeightResolution resolveAlternateHeight(
+    double nearestZ,
+    int    extrapolated,
+    double defaultHeight,
+    double altitude,
+    bool   exportElimTp,
+    bool   exportElimTrj);
+
 std::vector<MissingFrame>
 detectMissingFrames(const std::vector<std::unordered_map<int, double>> &displacementsPerFrame);
 

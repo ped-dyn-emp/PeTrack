@@ -71,40 +71,6 @@ void copyToQImage(QImage &qImg, cv::Mat &img);
 cv::Rect qRectToCvRect(const QRect &roi, const cv::Mat &img, bool evenPixelNumber = true);
 cv::Mat  getRoi(cv::Mat &img, const QRect &roi, cv::Rect &rect, bool evenPixelNumber = true);
 
-inline double getMedianOf3(double a, double b, double c)
-{
-    if(a < b)
-    {
-        if(b < c)
-        {
-            return b; // a b c
-        }
-        else if(c < b && c < a)
-        {
-            return a; // c a b
-        }
-        else
-        {
-            return c; // a c b
-        }
-    }
-    else // b<=a
-    {
-        if(a < c)
-        {
-            return a; // b a c
-        }
-        else if(c < a && c < b)
-        {
-            return b; // c b a
-        }
-        else
-        {
-            return c; // b c a
-        }
-    }
-}
-
 // d darf keine seiteneffekte haben!!!
 // myround genommen, da round manchmal in math.h existiert, aber nicht immer
 #define myRound(d)          (static_cast<int>(((d) < 0 ? (d) - .5 : (d) + .5)))
