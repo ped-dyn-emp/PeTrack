@@ -1,5 +1,9 @@
 add_executable(petrack_tests)
 
+# Copy the zenodo author file next to the test executable so Petrack::readAuthors (which reads
+# <applicationDirPath>/.zenodo.json) finds it instead of logging a parse error during the tests.
+configure_file("${CMAKE_SOURCE_DIR}/.zenodo.json" "${CMAKE_CURRENT_BINARY_DIR}" COPYONLY)
+
 target_include_directories(petrack_tests PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(petrack_tests PRIVATE

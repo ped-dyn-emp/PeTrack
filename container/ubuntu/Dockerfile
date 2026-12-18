@@ -85,7 +85,7 @@ RUN cd /opt && \
 
 # Install Qt 6.8.3
 RUN python3 -m venv /opt/venv && \
-    /opt/venv/bin/pip install pytest numpy aqtinstall && \
+    /opt/venv/bin/pip install pytest numpy h5py aqtinstall && \
     /opt/venv/bin/aqt install-qt linux desktop 6.8.3 -O /opt/qt6 && \
     rm -rf /root/.cache/pip
 ENV PATH="/opt/venv/bin:/opt/qt6/6.8.3/gcc_64/bin:${PATH}"

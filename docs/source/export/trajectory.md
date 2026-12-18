@@ -70,13 +70,6 @@ elim. tp. wo. hgt.
 elim. trj. wo. hgt.
 : This option discards all trajectories which include a point for which no height was measured. This option only takes effect if `alt. height` is also selected. Note that PeTrack prints a warning for each discarded trajectory, so remember to save the output of PeTrack during the export into a log file.
 
-smooth
-: This option smooths the `z` component of trajectories. This has no real effect if `alt. height` is not enabled.
-
-:::{warning}
-The `smooth` option changes the trajectories in-place! That is, when trajectories are exported multiple times with this option enabled, they are also smoothed multiple times!
-:::
-
 add head direction
 : Adds the head direction to the `.txt` file. Head directions can be extracted for different markers. From the currently recommended markers, the code marker as well as the combined multicolor and code marker support this export option. The head direction is saved as a vector with the entires: `viewDirX`, `viewDirY` and `viewDirZ`. If no viewDir value is present the default is (0, 0, 0).
 

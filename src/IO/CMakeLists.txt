@@ -1,18 +1,24 @@
 target_include_directories(petrack_core PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(petrack_core PRIVATE
-    animation.cpp          
-    animation.h            
-    autosave.cpp           
-    autosave.h                   
-    pIO.cpp                 
-    pIO.h                   
+    animation.cpp
+    animation.h
+    autosave.cpp
+    autosave.h
+    pIO.cpp
+    pIO.h
     moCapPersonMetadata.cpp
-    moCapPersonMetadata.h  
-    skeletonTree.cpp       
-    skeletonTree.h         
+    moCapPersonMetadata.h
+    skeletonTree.cpp
+    skeletonTree.h
     skeletonTreeFactory.cpp
-    skeletonTreeFactory.h  
+    skeletonTreeFactory.h
+    exportOptions.h
+    exportTxt.cpp
+    exportTxt.h
+    exportHdf5.cpp
+    exportHdf5.h
+    exportTrc.h
 )
 
 if(NOT TRICLOPS)

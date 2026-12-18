@@ -103,8 +103,6 @@ public:
 
     void clear() { mPersons.clear(); }
 
-    void smoothHeight(size_t i, int j);
-
     void insertFeaturePoint(
         size_t            person,
         int               frame,

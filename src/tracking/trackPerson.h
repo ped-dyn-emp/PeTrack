@@ -161,6 +161,27 @@ public:
     inline IntervalList<int>       &getGroups() { return mGroups; }
     inline const IntervalList<int> &getGroups() const { return mGroups; }
     cv::KalmanFilter               &getKalmanFilter() { return mKalmanFilter; }
+
+    // trc serialization, version taken explicitly so it can be tested without the global Petrack::trcVersion.
+    // markerID is only written from version 4 on; the point fields depend on the version too (see streamTrackPoint).
+    template <typename Stream>
+    static Stream &streamTrackPerson(Stream &stream, const TrackPerson &tp, int trcVersion)
+    {
+        stream << tp.nr() << " " << tp.height() << " " << tp.firstFrame() << " " << tp.lastFrame() << " "
+               << tp.colCount() << " " << tp.color();
+        if(trcVersion > 3)
+        {
+            stream << " " << tp.getMarkerID();
+        }
+        stream << " " << tp.size();
+        stream << "\n" << tp.serializeComment() << "\n";
+        for(int i = 0; i < tp.size(); ++i)
+        {
+            TrackPoint::streamTrackPoint(stream, tp.at(i), trcVersion);
+            stream << "\n";
+        }
+        return stream;
+    }
 };
 
 // mHeightCount wird nicht e3xportiert und auch nicht wieder eingelesen -> nach import auf 0 obwohl auf height ein

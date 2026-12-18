@@ -18,6 +18,8 @@
 
 #include "trackerReal.h"
 
+#include "IO/exportHdf5.h"
+#include "IO/exportTxt.h"
 #include "animation.h"
 #include "control.h"
 #include "helper.h"
@@ -126,7 +128,6 @@ int TrackerReal::calculate(
     bool                            useCalibrationCenter,
     bool                            exportElimTp,
     bool                            exportElimTrj,
-    bool                            exportSmooth,
     bool                            exportViewingDirection,
     bool                            exportAngleOfView,
     bool                            exportMarkerID,
@@ -228,15 +229,6 @@ int TrackerReal::calculate(
             for(j = 0; (j < tsize); ++j) // ueber trackpoints
             {
                 Vec2F moveDir(0, 0); // used for head direction
-                // ausreisser ausfindig machen (dies geschieht, bevor -1 elemente herausgenommen werden, um die
-                // glaettung beim eliminieren der -1 elemente hier nicht einfluss nehmen zu lassen):
-                if(exportSmooth && (useTrackpoints || alternateHeight) &&
-                   (tsize > 1)) // wenn direkt pointgrey hoehe oder eigene hoehenberechnung aber variierend ueber
-                                // trj genommen werden soll
-                {
-                    // changes Trajectories!
-                    mPersonStorage.smoothHeight(i, j + person.firstFrame());
-                }
                 if(useTrackpoints)
                 {
                     if(auto stereoMarker = person.at(j).getStereoMarker())
@@ -278,43 +270,39 @@ int TrackerReal::calculate(
                                         // durch mich und nicht pointgrey nutzen, Kamera altitude nutzen
                     {
                         extrapolated = 0; // 0 == false
-                        double bestZ =
-                            person.getNearestZ(j, &extrapolated); // gibt z wert zurueck bzw wenn -1, dann den
-                                                                  // neben diesem frame ersten z-wert ungleich -1
-                        if(bestZ < 0)                             // == -1 // es liegt gar keine berechnete hoehe vor
-                        {
-                            if(exportElimTrj)
-                            {
-                                SPDLOG_WARN(
-                                    "no calculated height for TrackPoint {} (frame {}) of person {}, person is not "
-                                    "exported!",
-                                    j,
-                                    person.firstFrame() + j,
-                                    i + 1);
-                                break; // TrackPerson ist angelegt, erhaelt aber keine Points und wird deshalb am ende
-                                       // nicht eingefuegt
-                            }
-                            else
-                            {
-                                bestZ = height; // wenn gar kein trackpoint ungleich -1 gefunden wird, dann wird zu
-                                                // allerletzt Hoehe genommen
-                                SPDLOG_WARN(
-                                    "no calculated height for TrackPoint {} (frame {}) of person {}, default height is "
-                                    "used!",
-                                    j,
-                                    person.firstFrame() + j,
-                                    i + 1);
-                            }
-                        }
-                        else
-                        {
-                            bestZ = altitude - bestZ;
-                        }
-                        // ab hier kann bestZ auch negativ sein, obwohl hoehe inhalt hatte
+                        // gibt z wert zurueck bzw wenn -1, dann den neben diesem frame ersten z-wert ungleich -1
+                        const double nearestZ = person.getNearestZ(j, &extrapolated);
 
-                        if(extrapolated && exportElimTp)
+                        // elim-tp / elim-trj / height-fallback decision; warnings and the
+                        // coordinate transform below stay here
+                        const auto res = utils::resolveAlternateHeight(
+                            nearestZ, extrapolated, height, altitude, exportElimTp, exportElimTrj);
+
+                        if(res.action == utils::HeightResolution::Action::DropTrajectory)
                         {
-                            if(extrapolated == 1) // zu beginn verworfen
+                            SPDLOG_WARN(
+                                "no calculated height for TrackPoint {} (frame {}) of person {}, person is not "
+                                "exported!",
+                                j,
+                                person.firstFrame() + j,
+                                i + 1);
+                            break; // TrackPerson ist angelegt, erhaelt aber keine Points und wird deshalb am ende
+                                   // nicht eingefuegt
+                        }
+
+                        if(nearestZ < 0) // no calculated height, but not eliminated -> default height used
+                        {
+                            SPDLOG_WARN(
+                                "no calculated height for TrackPoint {} (frame {}) of person {}, default height is "
+                                "used!",
+                                j,
+                                person.firstFrame() + j,
+                                i + 1);
+                        }
+
+                        if(res.action == utils::HeightResolution::Action::Skip)
+                        {
+                            if(res.advanceFirstFrame) // zu beginn verworfen
                             {
                                 trackPersonReal.setFirstFrame(trackPersonReal.firstFrame() + 1);
                             }
@@ -343,8 +331,8 @@ int TrackerReal::calculate(
                             }
 
                             pos = worldImageCorr->getPosReal(
-                                (person.at(j) + moveDir + br).pixelPoint().toQPointF(), bestZ);
-                            trackPersonReal.addEnd(Vec3F(pos.x(), pos.y(), bestZ), firstFrame + j);
+                                (person.at(j) + moveDir + br).pixelPoint().toQPointF(), res.z);
+                            trackPersonReal.addEnd(Vec3F(pos.x(), pos.y(), res.z), firstFrame + j);
                         }
                     }
                     else
@@ -612,236 +600,27 @@ int TrackerReal::smallestLastFrame()
     return min;
 }
 
-void TrackerReal::exportTxt(
-    QTextStream &out,
-    bool         alternateHeight,
-    bool         useTrackpoints,
-    bool         exportViewingDirection,
-    bool         exportAngleOfView,
-    bool         exportUseM,
-    bool         exportMarkerID)
+void TrackerReal::exportTxt(const QStringList &comments, QTextStream &out, const IO::ExportOptions &opts)
 {
-    float scale;
+    // *this is the QList<TrackPersonReal>; IO::exportTxt reacts to every option incl. opts.exportComment
+    IO::exportTxt(*this, comments, out, opts);
 
-    out << "# z: can be 3d position or height of person (alternating or not)" << Qt::endl;
-    if(exportViewingDirection)
-    {
-        out << "# viewDirX viewDirY viewDirZ: vector of direction of head of person" << Qt::endl;
-    }
-    if(exportAngleOfView)
-    {
-        out << "# viewAngle: angle of view of camera to person from perpendicular [0..Pi/2]" << Qt::endl;
-    }
-    if(exportUseM)
-    {
-        out << "# id frame x/m y/m z/m";
-    }
-    else
-    {
-        out << "# id frame x/cm y/cm z/cm";
-    }
-    if(exportViewingDirection)
-    {
-        out << " viewDirX viewDirY viewDirZ";
-    }
-    if(exportAngleOfView)
-    {
-        out << " viewAngle";
-    }
-    if(exportMarkerID)
-    {
-        out << " markerID";
-    }
-
-    out << Qt::endl;
-
-
-    if(exportUseM)
-    {
-        scale = .01f;
-    }
-    else
-    {
-        scale = 1.f;
-    }
-
-    QProgressDialog progress("Export TXT-File", nullptr, 0, size(), mMainWindow->window());
-    progress.setWindowTitle("Export .txt-File");
-    progress.setWindowModality(Qt::WindowModal);
-    progress.setVisible(true);
-    progress.setValue(0);
-    progress.setLabelText(QString("Export tracking data ..."));
-    qApp->processEvents();
-
-    for(int i = 0; i < size(); ++i)
-    {
-        qApp->processEvents();
-        progress.setLabelText(QString("Export person %1 of %2 ...").arg(i + 1).arg(size()));
-        progress.setValue(i + 1);
-
-        for(int j = 0; j < at(i).size(); ++j)
-        {
-            out << i + 1 << " " << at(i).firstFrame() + j << " " << at(i).at(j).x() * scale << " "
-                << at(i).at(j).y() * scale << " ";
-
-            if(alternateHeight || useTrackpoints)
-            {
-                out << at(i).at(j).z() * scale;
-            }
-            else
-            {
-                out << at(i).height() * scale;
-            }
-
-            if(exportViewingDirection) // && (at(i).at(j).viewDir() != Vec2F(0,0)) zeigt an, dass keine richtung
-                                       // berechnet werden konnte
-            {
-                out << " " << at(i).at(j).viewDir();
-            }
-
-            if(exportAngleOfView)
-            {
-                out << " " << at(i).at(j).angleOfView();
-            }
-
-            if(exportMarkerID)
-            {
-                out << " " << at(i).getMarkerID();
-            }
-
-            out << Qt::endl;
-        }
-    }
+    SPDLOG_INFO("Finished TXT export.");
 }
 
-void TrackerReal::createHdf5Attribute(H5::H5Object &obj, const std::string &name, const std::string &description)
+void TrackerReal::exportHdf5(const QString &filename, float fps, const IO::ExportOptions &opts)
 {
     try
     {
-        H5::StrType varLenStrType(H5::PredType::C_S1, H5T_VARIABLE);
-        varLenStrType.setCset(H5T_CSET_UTF8);
-        H5::DataSpace dataSpace(H5S_SCALAR);
-        H5::Attribute attr               = obj.createAttribute(name, varLenStrType, dataSpace);
-        const char   *descriptionPointer = description.c_str();
-        attr.write(varLenStrType, static_cast<const void *>(&descriptionPointer));
-    }
-    catch(const H5::AttributeIException &e)
-    {
-        SPDLOG_ERROR("Failed to create/write attribute '{}': {}", name, e.getCDetailMsg());
-    }
-}
+        // Record assembly and dataset writing live in the Qt-free IO module so they can be
+        // unit-tested; this wrapper only adds the metadata that needs the main window.
+        IO::Hdf5Records records = IO::buildHdf5Records(*this, opts);
 
-template <typename T>
-void TrackerReal::createGroupHdf5Attribute(H5::H5Object &object, const std::string &name, const T &value) const
-{
-    H5::DataSpace attrSpace(H5S_SCALAR);
-    H5::Attribute attribute;
-
-    if(std::is_same_v<T, int>)
-    {
-        attribute = object.createAttribute(name, H5::PredType::NATIVE_INT, attrSpace);
-        attribute.write(H5::PredType::NATIVE_INT, &value);
-    }
-    else if(std::is_same_v<T, float>)
-    {
-        attribute = object.createAttribute(name, H5::PredType::NATIVE_FLOAT, attrSpace);
-        attribute.write(H5::PredType::NATIVE_FLOAT, &value);
-    }
-    else if constexpr(std::is_same_v<T, std::string>)
-    {
-        H5::StrType strType(H5::PredType::C_S1, H5T_VARIABLE);
-        attribute = object.createAttribute(name, strType, attrSpace);
-        attribute.write(strType, value);
-    }
-    else
-    {
-        throw std::runtime_error("Unsupported attribute type");
-    }
-}
-
-void TrackerReal::exportHdf5(
-    const QString &filename,
-    float          fps,
-    bool           alternateHeight,
-    bool           useTrackpoints,
-    bool           exportViewingDirection,
-    bool           exportAngleOfView,
-    bool           exportMarkerID,
-    bool           exportComment)
-{
-    try
-    {
-        float           scale = .01f; // should always export meters
-        QProgressDialog progress("Export HDF5-File", nullptr, 0, size(), mMainWindow);
-        progress.setWindowTitle("Export .hdf5-File");
-        progress.setWindowModality(Qt::WindowModal);
-        progress.setVisible(true);
-        progress.setValue(0);
-        progress.setLabelText(QString("Export tracking data ..."));
-        qApp->processEvents();
-        std::vector<TrackPointInfoHdf5>         data;
-        std::vector<TrackPointOptionalInfoHdf5> optionalData;
-        std::vector<PersonalDetailsHdf5>        personalDetailsData;
-
-        for(int i = 0; i < size(); ++i)
-        {
-            qApp->processEvents();
-            progress.setLabelText(QString("Export person %1 of %2 ...").arg(i + 1).arg(size()));
-            progress.setValue(i + 1);
-            const auto person = at(i);
-            for(int j = 0; j < person.size(); ++j)
-            {
-                TrackPointInfoHdf5 point{};
-                point.id    = i + 1;
-                point.frame = person.firstFrame() + j;
-                point.x     = person.at(j).x() * scale;
-                point.y     = person.at(j).y() * scale;
-                if(alternateHeight || useTrackpoints)
-                {
-                    point.z = static_cast<float>(person.at(j).z() * scale);
-                }
-                else
-                {
-                    point.z = person.height() * scale;
-                }
-                TrackPointOptionalInfoHdf5 optionalInfo{};
-                optionalInfo.id    = i + 1;
-                optionalInfo.frame = person.firstFrame() + j;
-                if(exportViewingDirection)
-                {
-                    optionalInfo.viewDirX = person.at(j).viewDir().x();
-                    optionalInfo.viewDirY = person.at(j).viewDir().y();
-                    optionalInfo.viewDirZ = person.at(j).viewDir().z();
-                }
-                if(exportAngleOfView)
-                {
-                    optionalInfo.viewAngle = person.at(j).angleOfView();
-                }
-                data.push_back(point);
-                optionalData.push_back(optionalInfo);
-            }
-
-            // personal details
-            PersonalDetailsHdf5 details;
-            details.id         = i + 1;
-            details.markerId   = person.getMarkerID();
-            details.height     = person.height() * scale;
-            QByteArray byteArr = person.getComment().toUtf8();
-            details.comment =
-                new char[byteArr.size() + 1]; // because of the lack of std::string support in hdf5 beyond scalar
-                                              // variables we have to use a char * for the comment for now. There is
-                                              // probably a workaround but it would get really messy.
-            std::strncpy(details.comment, byteArr.constData(), byteArr.size());
-            details.comment[byteArr.size()] = '\0'; // strncpy does not guarantee null-termination
-            personalDetailsData.push_back(details);
-        }
         H5::Exception::dontPrint();
-        H5::H5File  file(filename.toStdString(), H5F_ACC_TRUNC);
-        H5::StrType varStrType(H5::PredType::C_S1, H5T_VARIABLE);
-        varStrType.setCset(H5T_CSET_UTF8);
+        H5::H5File file(filename.toStdString(), H5F_ACC_TRUNC);
 
-        createGroupHdf5Attribute(file, "file_version", Petrack::hdf5FileVersion);
-        createGroupHdf5Attribute(file, "source", mMainWindow->getProFileName().toStdString());
+        IO::createGroupHdf5Attribute(file, "file_version", Petrack::hdf5FileVersion);
+        IO::createGroupHdf5Attribute(file, "source", mMainWindow->getProFileName().toStdString());
 
         ReprojectionError reprError = mMainWindow->getExtrCalibration()->getReprojectionError();
         QVariantMap       metadataMap;
@@ -872,112 +651,11 @@ void TrackerReal::exportHdf5(
         QJsonDocument jsonDoc(metadataJson);
         QString       jsonString = jsonDoc.toJson(QJsonDocument::Compact);
 
-        createGroupHdf5Attribute(file, "petrack_metadata", jsonString.toStdString());
+        IO::createGroupHdf5Attribute(file, "petrack_metadata", jsonString.toStdString());
 
-        H5::CompType trajectoryDatatype(sizeof(TrackPointInfoHdf5));
-        trajectoryDatatype.insertMember("id", HOFFSET(TrackPointInfoHdf5, id), H5::PredType::NATIVE_INT);
-        trajectoryDatatype.insertMember("frame", HOFFSET(TrackPointInfoHdf5, frame), H5::PredType::NATIVE_INT);
-        trajectoryDatatype.insertMember("x", HOFFSET(TrackPointInfoHdf5, x), H5::PredType::NATIVE_FLOAT);
-        trajectoryDatatype.insertMember("y", HOFFSET(TrackPointInfoHdf5, y), H5::PredType::NATIVE_FLOAT);
-        trajectoryDatatype.insertMember("z", HOFFSET(TrackPointInfoHdf5, z), H5::PredType::NATIVE_FLOAT);
+        IO::writeHdf5Datasets(file, records, opts, fps);
 
-        hsize_t       dims[1] = {data.size()};
-        H5::DataSpace dataspace(1, dims);
-        H5::DataSet   dataset = file.createDataSet("trajectory", trajectoryDatatype, dataspace);
-
-        createGroupHdf5Attribute(dataset, "fps", fps);
-        createHdf5Attribute(dataset, "id", "unique identifier for pedestrian");
-        createHdf5Attribute(dataset, "frame", "frame number");
-        createHdf5Attribute(dataset, "x", "pedestrian x-coordinate (meter [m])");
-        createHdf5Attribute(dataset, "y", "pedestrian y-coordinate (meter [m])");
-        createHdf5Attribute(dataset, "z", "pedestrian z-coordinate (meter [m])");
-
-        dataset.write(data.data(), trajectoryDatatype);
-
-        // optional trackpoint info dataset
-        H5::CompType optionalDatatype(sizeof(TrackPointOptionalInfoHdf5));
-        optionalDatatype.insertMember("id", HOFFSET(TrackPointOptionalInfoHdf5, id), H5::PredType::NATIVE_INT);
-        optionalDatatype.insertMember("frame", HOFFSET(TrackPointOptionalInfoHdf5, frame), H5::PredType::NATIVE_INT);
-        if(exportViewingDirection)
-        {
-            optionalDatatype.insertMember(
-                "view_dir_x", HOFFSET(TrackPointOptionalInfoHdf5, viewDirX), H5::PredType::NATIVE_FLOAT);
-            optionalDatatype.insertMember(
-                "view_dir_y", HOFFSET(TrackPointOptionalInfoHdf5, viewDirY), H5::PredType::NATIVE_FLOAT);
-            optionalDatatype.insertMember(
-                "view_dir_z", HOFFSET(TrackPointOptionalInfoHdf5, viewDirZ), H5::PredType::NATIVE_FLOAT);
-        }
-        if(exportAngleOfView)
-        {
-            optionalDatatype.insertMember(
-                "view_angle", HOFFSET(TrackPointOptionalInfoHdf5, viewAngle), H5::PredType::NATIVE_FLOAT);
-        }
-
-        hsize_t       optionalDims[1] = {optionalData.size()};
-        H5::DataSpace optionalDataspace(1, optionalDims);
-        H5::DataSet   optionalDataset = file.createDataSet("petrack_data", optionalDatatype, optionalDataspace);
-
-        createGroupHdf5Attribute(optionalDataset, "fps", fps);
-        createHdf5Attribute(optionalDataset, "id", "unique identifier for pedestrian");
-        createHdf5Attribute(optionalDataset, "frame", "frame number");
-        if(exportViewingDirection)
-        {
-            createHdf5Attribute(
-                optionalDataset, "view_dir_x", "x component of view direction unit vector [(0, 0, 0) if not present]");
-            createHdf5Attribute(
-                optionalDataset, "view_dir_y", "y component of view direction unit vector [(0, 0, 0) if not present]");
-            createHdf5Attribute(
-                optionalDataset, "view_dir_z", "z component of view direction unit vector [(0, 0, 0) if not present]");
-        }
-        if(exportAngleOfView)
-        {
-            createHdf5Attribute(
-                optionalDataset,
-                "view_angle",
-                "angle [rad] between the line from the camera to the point and the line from the camera "
-                "perpendicularly to "
-                "the ground");
-        }
-
-        optionalDataset.write(optionalData.data(), optionalDatatype);
-
-        // personal details dataset
-        H5::CompType personalDatatype(sizeof(PersonalDetailsHdf5));
-        personalDatatype.insertMember("id", HOFFSET(PersonalDetailsHdf5, id), H5::PredType::NATIVE_INT);
-        if(exportMarkerID)
-        {
-            personalDatatype.insertMember(
-                "marker_id", HOFFSET(PersonalDetailsHdf5, markerId), H5::PredType::NATIVE_INT);
-        }
-        personalDatatype.insertMember("height", HOFFSET(PersonalDetailsHdf5, height), H5::PredType::NATIVE_FLOAT);
-        if(exportComment)
-        {
-            personalDatatype.insertMember("comment", HOFFSET(PersonalDetailsHdf5, comment), varStrType);
-        }
-        hsize_t       personalDims[1] = {personalDetailsData.size()};
-        H5::DataSpace personalDataspace(1, personalDims);
-        H5::DataSet   personalDataset = file.createDataSet("personal_details", personalDatatype, personalDataspace);
-
-        createHdf5Attribute(personalDataset, "id", "unique identifier for pedestrian");
-        if(exportMarkerID)
-        {
-            createHdf5Attribute(personalDataset, "marker_id", "marker identifier for pedestrian");
-        }
-        createHdf5Attribute(personalDataset, "height", "pedestrian height (meter[m])");
-        if(exportComment)
-        {
-            createHdf5Attribute(personalDataset, "comment", "comment about pedestrian");
-        }
-
-        personalDataset.write(personalDetailsData.data(), personalDatatype);
-
-        // Clean up allocated strings
-        for(auto &details : personalDetailsData)
-        {
-            delete[] details.comment;
-        }
-
-        SPDLOG_INFO("Finished");
+        SPDLOG_INFO("Finished HDF5 export.");
     }
 
     catch(const H5::FileIException &e)
@@ -1295,6 +973,43 @@ std::vector<std::unordered_map<int, double>> utils::computeDisplacement(
     }
 
     return displacementsPerFrame;
+}
+
+utils::HeightResolution utils::resolveAlternateHeight(
+    double nearestZ,
+    int    extrapolated,
+    double defaultHeight,
+    double altitude,
+    bool   exportElimTp,
+    bool   exportElimTrj)
+{
+    HeightResolution res;
+
+    double z;
+    if(nearestZ < 0) // no calculated height at all for this point
+    {
+        if(exportElimTrj)
+        {
+            res.action = HeightResolution::Action::DropTrajectory;
+            return res;
+        }
+        z = defaultHeight; // fall back to the person's height
+    }
+    else
+    {
+        z = altitude - nearestZ;
+    }
+
+    if(extrapolated && exportElimTp)
+    {
+        res.action            = HeightResolution::Action::Skip;
+        res.advanceFirstFrame = (extrapolated == 1); // point dropped at the start
+        return res;
+    }
+
+    res.action = HeightResolution::Action::Keep;
+    res.z      = z;
+    return res;
 }
 
 /**

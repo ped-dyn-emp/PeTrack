@@ -1,0 +1,5 @@
+# z: can be 3d position or height of person (alternating or not)
+# id frame x/cm y/cm z/cm
+1 0 100 200 180
+1 1 110 210 180
+2 5 300 400 170

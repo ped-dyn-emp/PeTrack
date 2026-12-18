@@ -2044,34 +2044,6 @@
                   </property>
                  </widget>
                 </item>
-                <item row="1" column="2">
-                 <widget class="QCheckBox" name="exportSmooth">
-                  <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                    <horstretch>0</horstretch>
-                    <verstretch>0</verstretch>
-                   </sizepolicy>
-                  </property>
-                  <property name="maximumSize">
-                   <size>
-                    <width>999</width>
-                    <height>16777215</height>
-                   </size>
-                  </property>
-                  <property name="toolTip">
-                   <string>smooth trajectories (Attention: original trajectories are changed)</string>
-                  </property>
-                  <property name="statusTip">
-                   <string/>
-                  </property>
-                  <property name="text">
-                   <string>smooth</string>
-                  </property>
-                  <property name="checked">
-                   <bool>false</bool>
-                  </property>
-                 </widget>
-                </item>
                 <item row="2" column="0">
                  <widget class="QCheckBox" name="exportViewDir">
                   <property name="sizePolicy">
@@ -2116,7 +2088,7 @@
                   </property>
                  </widget>
                 </item>
-                <item row="2" column="2">
+                <item row="1" column="2">
                  <widget class="QCheckBox" name="exportUseM">
                   <property name="sizePolicy">
                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
@@ -3727,7 +3699,6 @@
   <tabstop>trackAlternateHeight</tabstop>
   <tabstop>exportElimTp</tabstop>
   <tabstop>exportElimTrj</tabstop>
-  <tabstop>exportSmooth</tabstop>
   <tabstop>exportViewDir</tabstop>
   <tabstop>exportAngleOfView</tabstop>
   <tabstop>exportUseM</tabstop>

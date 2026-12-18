@@ -2189,10 +2189,6 @@ void Control::setXml(QDomElement &elem)
     subSubElem.setAttribute("ENABLED", mUi->exportElimTrj->isChecked());
     subElem.appendChild(subSubElem);
 
-    subSubElem = (elem.ownerDocument()).createElement("EXPORT_SMOOTH");
-    subSubElem.setAttribute("ENABLED", mUi->exportSmooth->isChecked());
-    subElem.appendChild(subSubElem);
-
     subSubElem = (elem.ownerDocument()).createElement("EXPORT_VIEWING_DIRECTION");
     subSubElem.setAttribute("ENABLED", isExportViewDirChecked());
     subElem.appendChild(subSubElem);
@@ -2611,7 +2607,7 @@ void Control::getXml(const QDomElement &elem, const QString &version)
                 }
                 else if(subSubElem.tagName() == "EXPORT_SMOOTH")
                 {
-                    loadBoolValue(subSubElem, "ENABLED", mUi->exportSmooth);
+                    // the smooth export option was removed; silently ignore the tag in old .pet files
                 }
                 else if(subSubElem.tagName() == "EXPORT_VIEWING_DIRECTION")
                 {
@@ -2985,11 +2981,6 @@ bool Control::isExportElimTpChecked() const
 bool Control::isExportElimTrjChecked() const
 {
     return mUi->exportElimTrj->isChecked();
-}
-
-bool Control::isExportSmoothChecked() const
-{
-    return mUi->exportSmooth->isChecked();
 }
 
 bool Control::isExportViewDirChecked() const
